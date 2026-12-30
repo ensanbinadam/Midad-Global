@@ -1,0 +1,5 @@
+Mediabunny 1.66.8, by Vanilagy and contributors.
+License: Mozilla Public License 2.0 (LICENSE).
+Source: https://github.com/Vanilagy/mediabunny
+Exact upstream npm distribution (including TypeScript source): mediabunny-1.66.8-source.tgz
+Browser module mediabunny.min.mjs: copied unchanged from that distribution.

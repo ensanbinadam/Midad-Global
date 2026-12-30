@@ -1,0 +1,37 @@
+{
+  "revision": "ded454fb883c967cbb970a866170ada4b7f85fc9",
+  "assets": {
+    "models/ar.tzf.gz.part1": {
+      "bytes": 16777216,
+      "sha256": "de5f06b54f447a86b18f8f7e8412e087428cfa93dcbbcdf4f212537a25725502"
+    },
+    "models/ar.tzf.gz.part2": {
+      "bytes": 14510991,
+      "sha256": "b1fcec0bbb334bae7a015f28613e390e30b31c7dd69b127bf8704caea373410e"
+    },
+    "models/silero_vad.onnx.gz": {
+      "bytes": 1936861,
+      "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    },
+    "models/tinypar.tpar.gz": {
+      "bytes": 714848,
+      "sha256": "e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c"
+    },
+    "web/tinyasr-relaxed.wasm": {
+      "bytes": 881201,
+      "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d"
+    },
+    "web/tinyasr.wasm": {
+      "bytes": 885977,
+      "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7"
+    }
+  },
+  "model": {
+    "parts": [
+      "models/ar.tzf.gz.part1",
+      "models/ar.tzf.gz.part2"
+    ],
+    "bytes": 31288207,
+    "sha256": "5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4"
+  }
+}

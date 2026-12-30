@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f2f5f4"><title>Midad Global | مداد العالمي</title>
+<link rel="stylesheet" href="style.css?v=global1">
+</head>
+<body>
+<header class="topbar"><div class="brand"><div class="logo">مـ</div><div><h1>مداد العالمي <small class="version">1.0</small></h1><span>تفريغ محلي متعدد اللغات</span></div></div><div class="head-actions"><label class="theme-control" for="interfaceLanguage">الواجهة <select id="interfaceLanguage"><option value="ar">العربية</option><option value="en">English</option></select></label><label class="theme-control" for="theme">المظهر <select id="theme"><option value="system">النظام</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label><div class="local-badge"><span class="dot"></span> معالجة محلية</div><button id="helpBtn" class="quiet">دليل الاستخدام <span aria-hidden="true">؟</span></button></div></header>
+<main class="workspace">
+<aside class="side">
+<div class="section-heading"><h2>مصدر النص</h2><span class="chip">TinyASR</span></div>
+<div class="source-panel">
+<div class="tabs" aria-label="مصدر الكلام"><button id="micTab" class="tab active" aria-selected="true">إملاء مباشر</button><button id="fileTab" class="tab" aria-selected="false">ملف صوت/فيديو</button><button id="linkTab" class="tab" aria-selected="false">رابط مباشر</button></div>
+<div id="micPanel">
+<div class="record-card"><div class="mic-circle" id="micCircle"><span>●</span><span class="mic-shape" aria-hidden="true"></span></div><div id="time" class="timer">00:00</div><p id="micHint">ضع المؤشر في المحرر ثم ابدأ الإملاء.</p><button id="micBtn" class="primary wide"><span class="record-dot"></span> بدء الإملاء</button><button id="micTestBtn" class="secondary wide mic-test">اختبار إذن الميكروفون</button></div>
+<div id="micPermissionHelp" class="permission-help" hidden><strong id="permissionHelpTitle">تفعيل الميكروفون</strong><p id="permissionHelpText">يتطلب الإملاء السماح للموقع باستخدام الميكروفون.</p><a class="open-direct" id="openDirect" href="./index.html" target="_blank" rel="noopener noreferrer">فتح مداد في تبويب مستقل</a><details><summary>خطوات السماح في المتصفح</summary><ol><li>افتح مداد في Chrome أو Edge مباشرةً.</li><li>اضغط رمز إعدادات الموقع بجوار عنوان الصفحة.</li><li>اجعل إذن الميكروفون «سماح»، ثم أعد تحميل الصفحة.</li><li>إن استمر المنع، تأكد من أن نظام الجهاز يسمح للمتصفح باستخدام الميكروفون.</li></ol></details></div>
+</div>
+<div id="filePanel" hidden>
+<div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="اختر ملفًا صوتيًا أو فيديو"><span class="upload-icon">⇧</span><strong>اسحب ملف الصوت أو الفيديو هنا</strong><span>أو اضغط لاختيار ملف</span><small>صوت: MP3، WAV، M4A · فيديو: MP4، WebM، MOV، MKV حسب الترميز</small><input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.opus,.mp4,.m4v,.webm,.mov,.qt,.mkv,.avi,.mpg,.mpeg,.ts,.mts,.m2ts,.3gp,.3g2" hidden></div>
+<div class="file-name" id="fileName" hidden></div>
+<label class="field-label" for="fileReader">طريقة قراءة الملف</label><select id="fileReader"><option value="auto">تلقائي — قراءة تدريجية موفرة للذاكرة</option><option value="native">قارئ المتصفح — توافق إضافي</option></select>
+<p class="hint">يستخرج مداد المسار الصوتي للفيديو دون تحويله يدويًا. لا حدود برمجية للحجم أو المدة؛ يعتمد الأداء على الجهاز والترميز.</p>
+<button class="primary wide" id="transcribeBtn" disabled>بدء التفريغ</button>
+</div>
+<div id="linkPanel" hidden>
+<label class="field-label" for="linkInput">رابط ملف الصوت أو الفيديو</label>
+<input id="linkInput" class="link-input" type="url" dir="ltr" placeholder="https://example.com/audio.mp3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="linkHelp">
+<p class="hint" id="linkHelp">الصق رابط ملف مباشرًا يسمح بالقراءة من المتصفح. لا يدعم مداد صفحات يوتيوب أو البث الحي، ولا يتجاوز قيود المواقع.</p>
+<button id="checkLink" class="secondary wide" disabled>التحقق من الرابط</button>
+<div id="linkMeta" class="link-meta" role="status" hidden></div>
+<button id="linkTranscribeBtn" class="primary wide" disabled>بدء التفريغ من الرابط</button>
+</div>
+<label class="field-label" for="language">لغة الكلام</label><select id="language" aria-label="لغة الكلام"><option value="ar">العربية</option></select>
+<div id="modelInfo" class="model-info" role="status"></div><p class="hint dialect-hint">اختر لغة الكلام الأساسية. يمكن أن يكتب النموذج بعض الكلمات الأجنبية، لكن تبديل اللغة داخل التسجيل ليس تلقائيًا.</p>
+<label class="field-label" for="quality">وضع التعرف</label><select id="quality"><option value="1" selected>سريع — مناسب للأجهزة الأضعف</option><option value="4">دقيق — مسار بحث أوسع</option></select>
+<button class="secondary wide" id="prepareModel">تجهيز المحرك والتحقق من الملفات</button>
+<div id="status" class="status" role="status">جاهز. يُحمّل نموذج اللغة المختارة عند أول استخدام فقط، ويُتحقق من بصمته.</div><progress id="progress" max="100" value="0" hidden></progress><button class="text-button" id="cancelBtn" hidden>إلغاء المعالجة</button>
+<div id="audioWrap" hidden><label class="field-label" id="previewLabel">الاستماع إلى المصدر</label><audio id="audio" controls preload="metadata" hidden></audio><video id="videoPreview" controls playsinline preload="none" hidden aria-label="معاينة الفيديو الأصلي"></video><p id="previewHint" class="hint" hidden>المعاينة غير متاحة بهذا المتصفح. قد يظل تفريغ المسار الصوتي ممكنًا؛ جرّب «بدء التفريغ».</p><button class="secondary wide" id="downloadAudio">تنزيل الملف الأصلي</button></div>
+</div>
+<div class="privacy"><span>◈</span><p>لا تُرفع ملفاتك الصوتية أو المرئية. عند استخدام رابط، يتصل متصفحك بالموقع المصدر مباشرةً لقراءة الملف؛ لا يُرسل مداد النص إلى الموقع. المحرك مثبت محليًا؛ تُحمّل نماذج اللغات عند الطلب من مراجعة ثابتة وتُفحص بصماتها.</p></div>
+</aside>
+<section class="main-area">
+<div class="document-top"><div><div class="eyebrow">مساحة الكتابة</div><h2>مستنداتي</h2></div><div class="doc-actions"><button id="newBtn" class="secondary">+ مستند جديد</button><select id="docSelect" aria-label="اختيار مستند"></select><button id="exportBtn" class="secondary">صيغ أخرى</button><button id="quickDocx" class="primary">تنزيل Word</button></div></div>
+<div class="library-tools" aria-label="إدارة المستندات"><button id="duplicateDoc" class="secondary">نسخ المستند</button><button id="trashBtn" class="secondary">المحذوفات (0)</button><button id="backupAll" class="secondary">نسخة شاملة</button><button id="importAll" class="secondary">استيراد</button><button id="saveNow" class="quiet">حفظ الآن</button></div>
+<div id="storageWarning" class="storage-warning" role="alert" hidden><strong>تنبيه سلامة البيانات</strong><p id="recoveryMessage"></p><div class="library-tools"><button id="downloadRaw" class="secondary">تنزيل البيانات الأصلية</button><button id="acceptRecovery" class="primary">اعتماد النسخة الظاهرة</button></div></div>
+<div class="editor-card">
+<div class="title-row"><input id="docTitle" dir="auto" class="doc-title" type="text" value="مستند دون عنوان" aria-label="عنوان المستند" placeholder="عنوان المستند"><span id="saveState" class="saved" aria-live="polite">مستند جديد</span></div>
+<div class="toolbar" aria-label="أدوات التحرير">
+<button id="addFootnote" title="أضف حاشية عند موضع الكتابة">حاشية <sup>+١</sup></button><button id="deleteWord" class="delete-word" title="مسح آخر كلمة قبل موضع الكتابة">مسح آخر كلمة</button><span class="separator"></span>
+<button id="lineBtn" title="سطر جديد">↵ سطر</button><button id="paraBtn">¶ فقرة</button><button id="heading1Btn" title="تعيين السطر عنواناً رئيسياً في Word">عنوان رئيسي</button><button id="heading2Btn" title="تعيين السطر عنواناً فرعياً في Word">عنوان فرعي</button>
+<div class="punct"><button data-insert="،" title="فاصلة">،</button><button data-insert="؛" title="فاصلة منقوطة">؛</button><button data-insert="." title="نقطة">.</button><button data-insert=":" title="نقطتان رأسيتان">:</button><button data-insert="؟" title="علامة استفهام">؟</button><button data-insert="!" title="تعجب">!</button><button data-insert="«" title="فتح التنصيص">«</button><button data-insert="»" title="إغلاق التنصيص">»</button><button data-insert="(" title="فتح قوس">(</button><button data-insert=")" title="إغلاق قوس">)</button></div><span class="separator"></span>
+<button id="searchBtn">بحث واستبدال</button><button id="cleanBtn" title="إزالة المسافات المكررة وتصحيح المسافات حول الترقيم">تنظيم النص</button><button id="copyBtn">نسخ</button><button id="printBtn">طباعة</button>
+<div class="font-control"><label for="fontSize">حجم الخط</label><select id="fontSize"><option>16</option><option>18</option><option>20</option><option selected>22</option><option>24</option><option>26</option><option>30</option><option>34</option></select></div></div>
+<div id="searchBox" class="search-box" hidden><input id="findInput" placeholder="النص المراد البحث عنه" aria-label="البحث"><input id="replaceInput" placeholder="استبدال بـ" aria-label="الاستبدال"><button id="findNext" class="secondary">بحث تالي</button><button id="replaceAll" class="secondary">استبدال الكل</button><button id="closeSearch" class="quiet">إغلاق</button></div>
+<div id="liveNotice" class="live-notice" hidden><span class="live-dot"></span><span id="liveNoticeText">الإملاء يكتب مباشرةً في المحرر. استخدم أزرار الترقيم والحواشي أثناء التسجيل.</span></div><div class="paper"><textarea id="editor" dir="auto" spellcheck="true" aria-label="محرر النص" placeholder="اكتب هنا، أو ضع المؤشر في الموضع المطلوب وابدأ الإملاء الصوتي…&#10;&#10;تظهر الكلمات مباشرةً هنا. استخدم أدوات الترقيم والحواشي أثناء الإملاء."></textarea></div>
+<div class="editor-footer"><span id="wordCount">0 كلمة</span><span id="charCount">0 حرف</span><span id="noteCount">0 حاشية</span><button class="quiet" id="deleteDoc">نقل إلى المحذوفات</button></div>
+</div>
+<section class="footnote-card"><div class="footnote-head"><div><h2>الحواشي والمراجع</h2><p>تتحول المراجع المرقمة في المتن إلى حواشٍ سفلية أصلية عند التنزيل بصيغة Word.</p></div><button id="addFootnote2" class="secondary">+ حاشية جديدة</button></div><div id="notesList" class="notes-list"></div></section>
+<footer class="credits" aria-label="حقوق المشروع"><div class="support-credit" lang="ar" dir="rtl"><strong>للتواصل للملاحظات أو الاقتراحات وسؤال الدعم :</strong><br>يرجى مراسلتي عبر الرابط التالي:<br><a href="https://t.me/come_to_help?direct" target="_blank" rel="noopener noreferrer" dir="ltr">https://t.me/come_to_help?direct</a><br>شكرا لمبرمجي المحترف تشات جي بي تي</div><p class="support-en" lang="en" dir="ltr">Feedback, suggestions or support: <a href="https://t.me/come_to_help?direct" target="_blank" rel="noopener noreferrer">Contact on Telegram</a>. Thanks to my professional programmer, ChatGPT.</p><strong>برمجة تشات جي بي تي</strong> · مداد العالمي 1.0 · مشروع مفتوح المصدر · <a href="LICENSE" target="_blank" rel="noopener">GPL-3.0</a><br>يعمل بنموذج <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">TinyASR</a> مفتوح المصدر · <a href="vendor/NOTICE.txt" target="_blank" rel="noopener">المصدر والترخيص</a></footer>
+</section></main>
+<dialog id="helpDialog"><div class="dialog-top"><h2>دليل مداد</h2><button class="quiet close-dialog">إغلاق ✕</button></div><h3>الإملاء والتفريغ</h3><p>ضع المؤشر في موضع الكتابة واختر اللغة واضغط بدء الإملاء. بعد السماح للميكروفون تظهر الكلمات مباشرة في المحرر. اختر ملفاً صوتياً للتفريغ مباشرة في المستند أيضاً. عند أول استخدام يُحمّل نموذج اللغة المختارة وتُفحص بصمته. اختر وضع الدقة حسب سرعة جهازك.</p><h3>التحرير أثناء الإملاء</h3><p>توقف لحظة عن الكلام واضغط زر الترقيم أو السطر أو العنوان أو الحاشية أو «مسح آخر كلمة»، ثم أكمل الإملاء عند ظهور رسالة الاستئناف. يثبت التطبيق الكلام السابق قبل الأمر اليدوي؛ لا حاجة إلى نطق أسماء الأوامر. لإجراء تعديل حر في المتن، أوقف الإملاء ثم حرّر النص.</p><p>عند إضافة حاشية أثناء الإملاء، اكتبها واحفظها ثم يُستأنف التسجيل. تظهر الإحالة في موضعها داخل المتن، وتُصدَّر كحاشية سفلية أصلية في Word.</p><h3>الحفظ</h3><p>تُحفظ المستندات في هذا المتصفح، وليس على خادم. نزّل «نسخة شاملة» لحفظ جميع المستندات والمحذوفات قبل مسح بيانات المتصفح أو الانتقال إلى موقع آخر. يمكنك استعادتها دون حذف البيانات الموجودة. تظل سلة المحذوفات محلية إلى أن تحذف عناصرها نهائياً. يمكن تفريغ الفيديو مباشرةً من تبويب «ملف صوت/فيديو»؛ يقرأ مداد المسار الصوتي فقط دون تحليل الصورة أو النص المكتوب داخل الفيديو. للتفريغ من الإنترنت اختر «رابط مباشر»، الصق رابط ملف HTTPS مسموحًا بقراءته، تحقق منه ثم ابدأ التفريغ. لا تُحفظ الروابط في بيانات المستندات. يعمل التفريغ وفق ترميزات الصوت التي يدعمها متصفحك؛ يفضّل Chrome أو Edge حديثان.</p><button class="primary close-dialog wide">فهمت</button></dialog>
+<dialog id="exportDialog"><div class="dialog-top"><h2>تنزيل المستند</h2><button class="quiet close-dialog">إغلاق ✕</button></div><p>اختر صيغة تشمل متن النص والحواشي.</p><button id="exportDocx" class="export-option word-option"><b>مستند Word (DOCX)</b><span>قابل للتحرير · حواشٍ سفلية أصلية · أنماط عناوين نصية</span></button><button id="exportTxt" class="export-option"><b>نص عادي TXT</b><span>مناسب للنسخ والتعديل في أي برنامج</span></button><button id="exportHtml" class="export-option"><b>مستند HTML</b><span>تنسيق قابل للطباعة والفتح في برامج التحرير</span></button><button id="exportMd" class="export-option"><b>Markdown (MD)</b><span>نص منظم بالعناوين والحواشي</span></button><button id="exportJson" class="export-option"><b>نسخة احتياطية JSON</b><span>استرجاع المستند وحواشيه في مداد</span></button><button id="importJson" class="export-option"><b>استيراد نسخة احتياطية</b><span>إضافة مستند محفوظ سابقاً</span></button></dialog>
+<dialog id="trashDialog"><div class="dialog-top"><h2>سلة المحذوفات</h2><button class="quiet close-dialog">إغلاق ✕</button></div><p>استعد المستندات المحذوفة أو احذفها نهائيًا بعد أخذ نسخة احتياطية.</p><div id="trashList" class="trash-list"></div></dialog>
+<dialog id="noteDialog"><div class="dialog-top"><h2 id="noteDialogTitle">إضافة حاشية</h2><button class="quiet close-dialog">إلغاء ✕</button></div><label for="noteBody" class="field-label">نص الحاشية أو المرجع</label><textarea id="noteBody" dir="auto" rows="5" placeholder="اكتب التوضيح أو اسم المصدر والصفحة…"></textarea><button id="saveNote" class="primary wide">إضافة الحاشية</button></dialog>
+<input id="importInput" type="file" accept=".json,application/json" hidden>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="i18n.js?v=global1" defer></script>
+<script src="model-catalog.js?v=global1" defer></script>
+<script src="docx-export.js?v=2" defer></script>
+<script src="live-edit.js?v=1" defer></script>
+<script src="storage.js?v=12" defer></script>
+<script src="asset-manifest.js?v=12" defer></script>
+<script src="file-audio.js?v=global1" defer></script>
+<script src="app.js?v=global1" defer></script>
+</body></html>

@@ -1,0 +1,26 @@
+TinyASR — Dmitry Karaush and contributors
+Pinned upstream revision: ded454fb883c967cbb970a866170ada4b7f85fc9 (2026-12-29)
+Source: https://github.com/dkaraush/tinyasr/tree/ded454fb883c967cbb970a866170ada4b7f85fc9
+License: Apache License 2.0 (vendor/LICENSE.txt)
+The Arabic recognition model and the WebAssembly binaries are bundled locally.
+The worker is extracted from the pinned upstream web demo and modified to support
+the documented option of beam width 1 or 4 per session. The original source
+is preserved in tinyasr/upstream-web-source.txt.
+Model bytes are split into two files without changing their contents; SHA-256
+hashes and sizes are listed in tinyasr/manifest.json.
+Voice activity detection: Silero VAD (MIT), https://github.com/snakers4/silero-vad
+License: tinyasr/LICENSE.silero-MIT.
+Training dataset attribution: YODAS v3 (ESPnet, CC BY 3.0),
+https://huggingface.co/datasets/espnet/yodas3; see the upstream model card
+https://huggingface.co/TelegramMessenger/TinyASR and tinyasr/upstream-README.md.
+Midad's own source remains GPL-3.0-only, with the separate upstream licenses retained.
+
+Midad 1.2 worker adaptation also supports acknowledged fileBegin/fileChunk/fileEnd
+messages for continuous bounded PCM transfer, retaining upstream file recognition.
+Mediabunny 1.66.8 (MPL-2.0): see mediabunny/NOTICE.txt and included source archive.
+
+Midad Global 1.0 loads additional recognition models on demand from the same
+pinned upstream revision; the Arabic model remains bundled. The model catalog
+and SHA-256 / byte-length verification data for all 37 model groups are in
+tinyasr/global-models.json. The corresponding sources and license remain
+available at the pinned upstream URL above. No mutable branch URL is used.
