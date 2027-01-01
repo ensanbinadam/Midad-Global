@@ -1,6 +1,8 @@
 /* مداد — برمجة تشات جي بي تي | SPDX-License-Identifier: GPL-3.0-only */
 'use strict';
-const T=MidadI18n.t, $=id=>document.getElementById(id), editor=MidadEditor.create($('editor')), title=$('docTitle');
+const T=MidadI18n.t, $=id=>document.getElementById(id);
+// Cached HTML from before the viewport editor may arrive during a Pages update.
+const editor=globalThis.MidadEditor?MidadEditor.create($('editor')):Object.assign($('editor'),{load(value){this.value=value},refresh(){}}), title=$('docTitle');
 const STORE=MidadStorage.KEY, PREF='midad.global.prefs.v1';
 const unique=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const makeDoc=(name=T('مستند دون عنوان'))=>({id:unique(),title:name,text:'',notes:[]});
