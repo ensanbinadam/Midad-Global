@@ -3,7 +3,7 @@
 'use strict';
 (() => {
   const RATE = 16000;
-  const DB_NAME = 'midad-global-recordings-v1';
+  const DB_NAME = globalThis.MidadStorage?.KEY === 'midad.documents.v1' ? 'midad-arabic-recordings-v1' : 'midad-global-recordings-v1';
   const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 
   function pcm16(samples) {

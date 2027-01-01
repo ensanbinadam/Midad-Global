@@ -1,5 +1,6 @@
 /* Actual browser and WASM; synthetic media on a separate HTTP origin. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {ready}=require('./browser-state.cjs');
 const {createRemoteServer}=require('./remote-fixture-server.cjs');
 const root=path.resolve(__dirname,'..');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json'};
@@ -18,6 +19,7 @@ const server=http.createServer((req,res)=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.context().addCookies([{name:'midad_private_test',value:'cookie-not-for-media',url:remote.origin}]);
   await page.goto('http://127.0.0.1:'+server.address().port);
+  await ready(page);
   await page.locator('#linkTab').click();
   assert.equal(await page.locator('#linkPanel').isVisible(),true);
   assert.equal(await page.locator('#linkTranscribeBtn').isDisabled(),true);

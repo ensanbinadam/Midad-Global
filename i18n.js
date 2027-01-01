@@ -2,6 +2,18 @@
 'use strict';
 (() => {
  const strings={
+  "جارٍ فتح المستندات المحفوظة…": "Opening saved documents…",
+  "نسخة المستندات قبل التحديث": "Documents before the update",
+  "تنزيل النسخة القديمة التي احتُفظ بها عند ترحيل الحفظ": "Download the older copy retained during the storage upgrade",
+  "تعذر قراءة نسخة ما قبل التحديث. لم نغيّر البيانات المحفوظة.": "The pre-update copy could not be read. Saved data has not been changed.",
+  "جارٍ قراءة النسخة الاحتياطية والتحقق منها…": "Reading and validating the backup…",
+  "أُلغي الاستيراد.": "Import cancelled.",
+  " — نسخة مستعادة": " — recovered copy",
+  "تعذر فتح مخزن المستندات الحديث. لا نعتمد النسخة القديمة تلقائيًا؛ حاول إعادة فتح الصفحة قبل الاسترداد.": "The updated document store could not be opened. The older copy is not adopted automatically; try reopening the page before recovery.",
+  "توجد تغييرات من تبويب قديم. يمكنك تنزيل الأصل، ثم حفظ النسختين والمتابعة دون استبدال العمل الأحدث.": "An older tab has changes. Download the original if needed, then keep both versions without replacing newer work.",
+  "حفظ النسختين والمتابعة": "Keep both versions and continue",
+  "تعذرت قراءة بعض المستندات. عرضنا البيانات المتاحة وأوقفنا الحفظ إلى حين الاسترداد، دون استبدال الأصل تلقائيًا.": "Some documents could not be read. Available data is displayed and saving is paused until recovery; originals are not replaced automatically.",
+  "اعتماد البيانات الظاهرة مع الاحتفاظ بالأصل وأي تغييرات من تبويب قديم؟": "Adopt the displayed data while retaining the original and any changes from an older tab?",
   "تعذر حفظ أحدث التغييرات. النص موجود في هذه الجلسة فقط؛ نزّل نسخة شاملة قبل مغادرة الصفحة أو مسح بيانات المتصفح.": "Your latest changes could not be saved. They are only in this tab; download a full backup before leaving or clearing browser data.",
   "حُفظ النص محليًا.": "Text saved locally.",
   "النص موجود في الجلسة فقط؛ تعذر الحفظ. نزّل نسخة شاملة.": "Text is only in this tab; saving failed. Download a full backup.",
@@ -31,7 +43,7 @@
   "جارٍ التفريغ": "Transcribing",
   "عرض النص": "Show text",
   "إيقاف الإملاء": "Stop dictation",
-  "· مداد العالمي 1.1 · مشروع مفتوح المصدر ·": "· Midad Global 1.1 · Open source ·",
+  "· مداد العالمي 1.2 · مشروع مفتوح المصدر ·": "· Midad Global 1.2 · Open source ·",
   "مداد | محرر الإملاء والتفريغ": "Midad Global | Speech transcription editor",
   "مـ": "M",
   "مداد": "Midad",

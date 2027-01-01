@@ -21,3 +21,16 @@ test('cancellation between chunks stops production',async()=>{
  const kit=await import('../vendor/mediabunny/mediabunny.min.mjs'),file=new Blob([wav(16000*12)],{type:'audio/wav'}),ctrl=new AbortController();let count=0;
  await assert.rejects(processFile(file,{library:kit,signal:ctrl.signal,onChunk:async()=>{count++;ctrl.abort()}}),{name:'AbortError'});assert.equal(count,1);
 });
+
+test('16 kHz fast path preserves channel averages, short boundaries and invalid-sample sanitization',()=>{
+ for(const channels of [1,2,4]){
+  const r=new Resampler(137),output=[];
+  for(const length of [1,136,3,999,65]){
+   const planes=Array.from({length:channels},(_,c)=>new Float32Array(length).fill((c+1)/10));planes[0][0]=NaN;
+   output.push(...r.push(planes,16000));
+  }
+  output.push(...r.flush());const values=Float32Array.from(output.flatMap(chunk=>[...chunk]));
+  assert.equal(values.length,1204);assert.ok(values.every(Number.isFinite));
+  let offset=0;for(const length of [1,136,3,999,65]){assert.equal(values[offset],0);if(length>1)assert.ok(Math.abs(values[offset+1]-(channels+1)/20)<1e-6);offset+=length}
+ }
+});

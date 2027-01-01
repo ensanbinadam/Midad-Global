@@ -1,6 +1,7 @@
 /* Browser integration with verified, locally cached copies of the pinned upstream models.
    Set MIDAD_TEST_MODEL_DIR to the directory containing en-ru-uk.tzf.gz and fr-de.tzf.gz. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {ready,waitSavedText}=require('./browser-state.cjs');
 const root=path.resolve(__dirname,'..'),catalog=require('../vendor/tinyasr/global-models.json');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json'};
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost'),p=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));if(!p.startsWith(root+path.sep)){res.writeHead(403);res.end();return}try{const b=fs.readFileSync(p);res.setHeader('content-type',types[path.extname(p)]||'application/octet-stream');res.end(b)}catch{res.writeHead(404);res.end()}});
@@ -19,12 +20,13 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   });
   await page.addInitScript(()=>{if(!localStorage.getItem('midad.documents.v1'))localStorage.setItem('midad.documents.v1','ARABIC-PROJECT-UNTOUCHED')});
   await page.goto('http://127.0.0.1:'+server.address().port);
+  await ready(page);
   assert.equal(await page.locator('html').getAttribute('lang'),'en');assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
   assert.equal(await page.locator('#language option').count(),94);assert.equal(await page.locator('#language').inputValue(),'en');
   assert.equal(await page.locator('.support-credit a').getAttribute('href'),'https://t.me/K_S_A_SA');
   assert.equal(await page.locator('.support-en a').getAttribute('href'),'https://t.me/K_S_A_SA');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
-  await page.locator('#editor').fill('A global document.');await page.waitForFunction(()=>localStorage.getItem('midad.global.documents.v1')?.includes('A global document.'));
+  await page.locator('#editor').fill('A global document.');await waitSavedText(page,'A global document.');
   assert.equal(await page.evaluate(()=>localStorage.getItem('midad.documents.v1')),'ARABIC-PROJECT-UNTOUCHED');
   await page.locator('#fileTab').click();
   const wave=Buffer.alloc(44+16000*2);wave.write('RIFF');wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);wave.writeUInt32LE(16000,24);wave.writeUInt32LE(32000,28);wave.writeUInt16LE(2,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(32000,40);
@@ -40,6 +42,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   if(process.env.MIDAD_SCREENSHOT)await page.screenshot({path:process.env.MIDAD_SCREENSHOT,fullPage:true});
   await page.locator('#interfaceLanguage').selectOption('ar');
   await page.waitForFunction(()=>document.documentElement.lang==='ar');
+  await ready(page);
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl');assert.equal(await page.locator('#editor').inputValue(),'A global document.');
   assert.equal(await page.evaluate(()=>localStorage.getItem('midad.documents.v1')),'ARABIC-PROJECT-UNTOUCHED');
   assert.deepEqual(errors,[]);

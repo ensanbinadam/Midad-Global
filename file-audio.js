@@ -30,7 +30,20 @@
    if(!Number.isFinite(rate)||rate<=0||!planes.length)throw Error(T('بيانات صوتية غير صالحة'));
    const length=planes[0].length;if(planes.some(p=>p.length!==length))throw Error(T('قنوات صوتية غير متطابقة'));
    const ready=[],width=TARGET/rate,channels=planes.length;
-   if(rate===TARGET&&Math.abs(this.remaining-1)<1e-10){for(let i=0;i<length;i++){let v=0;for(let c=0;c<channels;c++)v+=planes[c][i];this.emit(v/channels,ready)}return ready}
+   if(rate===TARGET&&Math.abs(this.remaining-1)<1e-10){
+    for(let offset=0;offset<length;){
+     const count=Math.min(length-offset,this.chunkSize-this.used),start=this.used;
+     if(channels===1){
+      this.buffer.set(planes[0].subarray(offset,offset+count),start);
+      for(let i=start;i<start+count;i++)if(!Number.isFinite(this.buffer[i]))this.buffer[i]=0;
+     }else{
+      for(let i=0;i<count;i++){let value=0;for(let c=0;c<channels;c++)value+=planes[c][offset+i];value/=channels;this.buffer[start+i]=Number.isFinite(value)?value:0}
+     }
+     offset+=count;this.used+=count;this.count+=count;
+     if(this.used===this.chunkSize){ready.push(this.buffer);this.buffer=new Float32Array(this.chunkSize);this.used=0}
+    }
+    return ready;
+   }
    for(let i=0;i<length;i++){
     let v=0;for(let c=0;c<channels;c++)v+=planes[c][i];v/=channels;
     let left=width;
@@ -133,7 +146,8 @@
  async function processMedia(file,{signal,onMode=()=>{},onChunk,library,preferred='auto'}={}){
   const remote=typeof file==='string';
   if(typeof onChunk!=='function')throw Error(T('لا يوجد مستقبل للصوت'));
-  const resampler=new Resampler();let sent=0,decoded=0,total=0,reader=null,ctx=null;
+  const resampler=new Resampler();let sent=0,decoded=0,total=0,reader=null,ctx=null,scratch=[],lastYield=performance.now();
+  const yieldToUI=async()=>{if(!globalThis.document||globalThis.document.visibilityState==='hidden')return;if(performance.now()-lastYield>=20){await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();check(signal)}};
   const send=async x=>{check(signal);const frames=x.length;if(!frames)return;await onChunk(x,{seconds:(sent+frames)/TARGET,total});sent+=frames;check(signal)};
   const push=async(planes,rate)=>{for(const x of resampler.push(planes,rate))await send(x)};
   try{
@@ -145,10 +159,11 @@
     for await(const sample of reader.sink.samples()){
      try{
       check(signal);const rate=sample.sampleRate,n=sample.numberOfFrames,channels=sample.numberOfChannels;
+      if(scratch.length!==channels)scratch=Array.from({length:channels},()=>new Float32Array(INPUT_BLOCK));
       for(let offset=0;offset<n;offset+=INPUT_BLOCK){
        check(signal);const count=Math.min(INPUT_BLOCK,n-offset),planes=[];
-       for(let c=0;c<channels;c++){const p=new Float32Array(count);sample.copyTo(p,{format:'f32-planar',planeIndex:c,frameOffset:offset,frameCount:count});planes.push(p)}
-       await push(planes,rate);decoded+=count;
+       for(let c=0;c<channels;c++){const p=scratch[c].subarray(0,count);sample.copyTo(p,{format:'f32-planar',planeIndex:c,frameOffset:offset,frameCount:count});planes.push(p)}
+       await push(planes,rate);decoded+=count;await yieldToUI();
       }
      }finally{sample.close()}
     }
@@ -170,7 +185,7 @@
     for(let offset=0;offset<audio.length;offset+=INPUT_BLOCK){
      check(signal);const end=Math.min(audio.length,offset+INPUT_BLOCK),planes=[];
      for(let c=0;c<audio.numberOfChannels;c++)planes.push(audio.getChannelData(c).subarray(offset,end));
-     await push(planes,audio.sampleRate);decoded+=end-offset;
+     await push(planes,audio.sampleRate);decoded+=end-offset;await yieldToUI();
     }
    }
    if(!decoded)throw Error(T('لم يتم العثور على عينات صوتية قابلة للقراءة'));

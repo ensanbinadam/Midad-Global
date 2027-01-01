@@ -70,6 +70,7 @@
 .tabs .tab{min-width:0;line-height:1.4;white-space:normal}
 
 /* Global interface: logical direction and independent support identity. */
+.startup-state{padding:18px;text-align:center;color:var(--muted)}
 .recording-recovery{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--pale);font-size:13px}.recording-recovery button{flex-shrink:0;font-size:13px}.mobile-controls{display:none}#recordingWarning{margin-top:12px;font-size:13px}#recordingsList strong{display:block;overflow-wrap:anywhere}.recording-row{flex-wrap:wrap}.recording-row>div{flex-basis:100%}
 @media(max-width:700px){.recording-recovery{align-items:start;flex-wrap:wrap}.mobile-controls{display:flex;position:fixed;inset-inline:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:9;align-items:center;justify-content:space-between;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 3px 16px #0003;font-size:12px}.mobile-controls button{font-size:12px;padding:8px}html:not([data-busy="idle"]) .workspace{padding-bottom:100px}.toast{bottom:95px}}
 @media print{.mobile-controls,.recording-recovery{display:none!important}}

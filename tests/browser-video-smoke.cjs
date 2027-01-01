@@ -1,4 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {ready}=require('./browser-state.cjs');
 const root=path.resolve(__dirname,'..');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.mp4':'video/mp4','.webm':'video/webm'};
 const server=http.createServer((req,res)=>{
@@ -14,6 +15,7 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({locale:'ar-SA',viewport:{width:390,height:844},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')console.log('browser console:',m.text().slice(0,200))});
   await page.goto('http://127.0.0.1:'+server.address().port);
+  await ready(page);
   await page.locator('#fileTab').click();
   console.log('WebCodecs:',await page.evaluate(async()=>({decoder:typeof AudioDecoder,aac:typeof AudioDecoder!=='undefined'&&(await AudioDecoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:16000,numberOfChannels:1})).supported,opus:typeof AudioDecoder!=='undefined'&&(await AudioDecoder.isConfigSupported({codec:'opus',sampleRate:48000,numberOfChannels:1})).supported})));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);

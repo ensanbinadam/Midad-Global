@@ -1,6 +1,6 @@
 {
   "name": "midad-global",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Local multilingual transcription and writing editor",
   "license": "GPL-3.0-only",
@@ -10,8 +10,9 @@
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "test:engine": "node tests/engine-smoke.cjs",
-    "test:browser": "node tests/browser-video-smoke.cjs && node tests/browser-link-smoke.cjs && node tests/browser-reliability-smoke.cjs",
-    "test:global": "node tests/browser-global-smoke.cjs"
+    "test:browser": "node tests/browser-video-smoke.cjs && node tests/browser-link-smoke.cjs && node tests/browser-reliability-smoke.cjs && node tests/browser-storage-smoke.cjs",
+    "test:global": "node tests/browser-global-smoke.cjs",
+    "test:long": "node tests/long-audio-smoke.cjs && node tests/engine-smoke.cjs --relaxed --long"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.9",

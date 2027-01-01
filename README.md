@@ -1,4 +1,4 @@
-# مداد العالمي | Midad Global 1.1
+# مداد العالمي | Midad Global 1.2
 
 محرر حر ومجاني للإملاء وتفريغ الكلام من الميكروفون والصوت والفيديو والروابط المباشرة — **برمجة تشات جي بي تي**.
 
@@ -14,9 +14,24 @@
 - حفظ تسجيلات الميكروفون محليًا على دفعات، مع تنزيل التسجيلات واستعادة الأجزاء المحفوظة من الجلسات المنقطعة عبر «التسجيلات المحفوظة».
 - حفظ النص خلال ثانيتين تقريبًا حتى أثناء التحديث المستمر، وتنبيه واضح عند فشل الحفظ، وأزرار تسجيل ثابتة على شاشة الهاتف.
 
-## سلامة الحفظ والتسجيلات في 1.1
+## تحسينات التخزين والملفات الطويلة
 
-يستخدم هذا الإصدار مفاتيح المستندات وتنسيق النسخ الاحتياطية السابقين؛ لا يرحّل مستندات الزملاء أو يستبدلها عند التحديث. تبقى النصوص والحواشي والمحذوفات في مساحة التخزين نفسها.
+- تُحفظ المستندات في IndexedDB كسجلات منفصلة، مع معاملة واحدة لتحديث المستندات المتغيرة وفهرسها. لا يعاد تسلسل المكتبة كلها في localStorage مع كل تعديل.
+- قبل تفعيل الحفظ الجديد، تُحفظ بيانات النسخة القديمة كما هي، مع معرّفات المستندات والنصوص والحواشي والمحذوفات. يمكن تنزيلها من «صيغ أخرى» ← «نسخة المستندات قبل التحديث».
+- تبقى نسخ JSON السابقة قابلة للاستيراد. الاستيراد يضيف نسخًا مستقلة، ويُمنع بدء الإملاء أثناء قراءة النسخة والتحقق منها. لا يوجد حد حجم ثابت لملف النسخة الاحتياطية؛ تبقى حدود ذاكرة المتصفح قائمة.
+- تبقى نسخة ما قبل التحديث مؤرشفة في المخزن الجديد، ويحاول التطبيق إبقاء نسخة مجمّدة قابلة للقراءة في الحفظ السابق أيضًا. لا تُعتمد تلك النسخة تلقائيًا عند تعذر فتح المخزن الحديث.
+- قد يتوقف الحفظ في تبويب يعمل بإصدار قديم بعد ترقية المخزن؛ حدّث التبويب. إذا أعاد إصدار قديم بياناته، يتيح التطبيق حفظ النسختين كنسخ مستقلة بدل استبدال العمل الأحدث.
+- عند غياب IndexedDB أو تعذر تفعيل الترحيل، يستمر الحفظ السابق متى كان متاحًا. وإذا تعذر فتح مخزن سبق ترحيله، يُمنع استبداله تلقائيًا بنسخة قديمة أو فارغة.
+- تُجمع دفعات نص التفريغ قبل تحديث المحرر، ويُحدّث عدد الكلمات من الجزء المتغير. تتحسن قراءة PCM بتقليل تخصيص المصفوفات، وتستمر الكتابة المرحلية أثناء تفريغ الملف حتى عندما تكون مؤقتات التبويب في الخلفية بطيئة.
+- عند فتح الحاشية أثناء تفريغ ملف، تنتظر دفعات الإدخال التالية إغلاق الأداة. يحرر الإلغاء قارئ الصوت ويحفظ النص المدرج والدفعات المنتظرة.
+
+الحفظ الأكبر لا يزيل حدود المحرر والجهاز: قد يبطؤ عرض مستند فردي من ملايين الحروف. في التجربة نجح حفظ مكتبة اصطناعية من 6,300,011 حرفًا، مع مستند نشط من 300,003 أحرف؛ استُخدم تحديث واحد للمحرر لإدراج 1,000 دفعة متتابعة. أما مستند فردي بنحو 6 ملايين حرف فقد أظهر بطئًا في العرض وإعادة الفتح؛ لا نعدّ سعة التخزين ضمانًا لسرعة تحرير أي حجم. تقسيم العمل إلى مستندات متوسطة مناسب للتسجيلات البالغة الطول.
+
+البيانات محلية في هذا المتصفح. النسخة الشاملة للمستندات لا تشمل الصوت؛ تُنزّل التسجيلات المهمة منفصلة، ويزيل مسح بيانات الموقع المحتوى المحلي.
+
+## سلامة التسجيلات والحفظ
+
+يُرحّل الإصدار 1.2 مكتبة المستندات إلى المخزن الجديد مع الاحتفاظ بالأصل، وتبقى النصوص والحواشي والمحذوفات ومعرّفات المستندات وتنسيق النسخ الاحتياطية محفوظة. تظل مساحة النسخة العالمية مستقلة عن العربية.
 
 تُكتب تسجيلات الميكروفون في قاعدة IndexedDB محلية كأجزاء صوت PCM16، عوض الاحتفاظ بالتسجيل كاملًا كعينات Float32 في الذاكرة. عند خطأ المحرك أو إلغاء الإنهاء يُحفظ الصوت الملتقط المتاح ويصبح قابلًا للتنزيل. وعند إعادة فتح الموقع تعرض «التسجيلات المحفوظة» الأجزاء التي اكتمل حفظها قبل الانقطاع. لا تُحذف التسجيلات تلقائيًا؛ احذف ما لا تحتاجه من القائمة بعد تنزيله.
 
@@ -80,13 +95,13 @@ npm run test:global
 
 ## English
 
-**Midad Global 1.1** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
+**Midad Global 1.2** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
 
 It offers Arabic and English UI, 94 recognition choices (languages, dialects and orthographic variants) across 37 pinned TinyASR model groups, on-demand model loading, microphone, local audio/video and direct HTTPS media URLs, automatic local document saving, footnotes, backups and Word/TXT/HTML/Markdown/JSON exports. There is no application-imposed file-size or duration cap; device and browser limits still apply.
 
 Deploy the ZIP contents at the root of a **new** GitHub Pages repository. The Arabic model and engine are included. Other models are downloaded from an immutable upstream revision, verified by size and SHA-256, and cached when storage permits. Audio and text are processed locally, not uploaded to a transcription service. Direct media URLs require compatible codecs and CORS; they are not webpage downloads or protected streams. Select the primary spoken language manually; automatic code-switching is not implemented. Recognition of real multilingual speech needs field testing.
 
-Version 1.1 preserves existing document storage and adds a local, incremental microphone recording journal. Saved recordings, including committed parts of interrupted sessions, can be downloaded or explicitly deleted. Important audio must be downloaded separately: JSON document backups do not include recordings. A sudden crash can lose the uncommitted tail, and clearing site data removes local content. If storage or live recognition cannot keep up, dictation stops while retaining available audio. Text autosaving has a two-second maximum scheduling delay during continuous updates and reports storage failures explicitly.
+Version 1.2 adds transactional document storage in IndexedDB with independent document records, a retained pre-upgrade backup, revision checks, and recovery of old-tab changes as copies. Existing JSON backups remain compatible. Transcript updates are batched and word counts are incremental. Very large individual texts can still be slow to render; larger storage does not guarantee instant editing at every size. The local, incremental microphone recording journal remains available. Saved recordings, including committed parts of interrupted sessions, can be downloaded or explicitly deleted. Important audio must be downloaded separately: JSON document backups do not include recordings. A sudden crash can lose the uncommitted tail, and clearing site data removes local content. If storage or live recognition cannot keep up, dictation stops while retaining available audio. Text autosaving has a two-second maximum scheduling delay during continuous updates and reports storage failures explicitly.
 
 For feedback, suggestions or support, [contact the maintainer on Telegram](https://t.me/K_S_A_SA). Thanks to my professional programmer, ChatGPT.
 

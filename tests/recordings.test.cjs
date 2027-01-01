@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {IDBFactory,IDBKeyRange}=require('fake-indexeddb');
-require('../recordings.js');
+require('../storage.js');require('../recordings.js');
 const R=MidadRecordings;
 const store=()=>R.createStore({indexedDB:new IDBFactory(),keyRange:IDBKeyRange});
 

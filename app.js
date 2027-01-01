@@ -6,6 +6,9 @@ const unique=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math
 const makeDoc=(name=T('مستند دون عنوان'))=>({id:unique(),title:name,text:'',notes:[]});
 let docs=[],trash=[],currentId,saveTimer,saveDeadlineTimer,toastTimer,cursor={start:0,end:0},pendingNote=null,busy='idle',sourceType='mic';
 let expectedRaw=null,recoveryRaw=null,storageMode='normal',saveDirty=false,saveProblem=false;
+let documentsReady=false,editRevision=0,savedRevision=0,requestedSave=-1,saving=null;
+const dirtyDocuments=new Map(),textMetrics=new MidadTextMetrics.TextMetrics();
+const documentStore=(()=>{let indexedDB=null;try{indexedDB=globalThis.indexedDB}catch{}return MidadDocuments.createStore({indexedDB,storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}})})();
 const state=()=>({version:2,docs,currentId,trash});
 function adopt(s){docs=s.docs;trash=s.trash;currentId=s.currentId}
 function storageAlert(mode,detail=''){
@@ -15,29 +18,47 @@ function storageAlert(mode,detail=''){
  $('downloadRaw').hidden=recoveryRaw===null;$('acceptRecovery').hidden=mode!=='recovery';
  $('saveState').textContent=T('⚠ الحفظ متوقف — نزّل نسخة');
 }
-function load(){
+async function load(){
  let opened;
- try{opened=MidadStorage.open(localStorage,makeDoc)}catch{const d=makeDoc();opened={state:{docs:[d],currentId:d.id,trash:[]},raw:null,mode:'unavailable'}}
+ try{opened=await documentStore.open(makeDoc)}catch{let fallback;try{fallback=MidadStorage.open(localStorage,makeDoc)}catch{}const d=makeDoc();opened={...fallback,state:fallback?.state||{docs:[d],currentId:d.id,trash:[]},raw:fallback?.raw??null,mode:'unavailable'}}
  adopt(opened.state);expectedRaw=opened.expected===undefined?opened.raw:opened.expected;recoveryRaw=opened.mode==='recovery'?opened.raw:null;
  try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');if([...$('language').options].some(o=>o.value===p.lang))$('language').value=p.lang;if(['16','18','20','22','24','26','30','34'].includes(p.font))$('fontSize').value=p.font;if(['1','4'].includes(p.beam))$('quality').value=p.beam;if(['system','light','dark'].includes(p.theme))$('theme').value=p.theme}catch{}
  editor.style.fontSize=$('fontSize').value+'px';applyTheme();renderDoc(false);
  if(opened.mode==='normal'){storageMode='normal';$('saveState').textContent=expectedRaw===null?T('مستند جديد'):T('✓ محفوظ محلياً')}
- else storageAlert(opened.mode,opened.mode==='recovery'?(opened.hasPrevious?T('تعذر قراءة البيانات الأصلية. أظهرنا آخر نسخة سليمة دون استبدال الأصل.'):T('تعذر قراءة البيانات الأصلية. أظهرنا مستنداً جديداً دون استبدال الأصل.')):'');
+  else storageAlert(opened.mode,opened.databaseUnavailable?T('تعذر فتح مخزن المستندات الحديث. لا نعتمد النسخة القديمة تلقائيًا؛ حاول إعادة فتح الصفحة قبل الاسترداد.'):opened.legacyConflict?T('توجد تغييرات من تبويب قديم. يمكنك تنزيل الأصل، ثم حفظ النسختين والمتابعة دون استبدال العمل الأحدث.'):opened.databaseDamaged?T('تعذرت قراءة بعض المستندات. عرضنا البيانات المتاحة وأوقفنا الحفظ إلى حين الاسترداد، دون استبدال الأصل تلقائيًا.'):opened.mode==='recovery'?(opened.hasPrevious?T('تعذر قراءة البيانات الأصلية. أظهرنا آخر نسخة سليمة دون استبدال الأصل.'):T('تعذر قراءة البيانات الأصلية. أظهرنا مستنداً جديداً دون استبدال الأصل.')):'');
+ $('acceptRecovery').textContent=opened.legacyConflict?T('حفظ النسختين والمتابعة'):T('اعتماد النسخة الظاهرة');
+ documentStore.onExternalChange(()=>storageAlert('conflict'));
 }
 const doc=()=>docs.find(d=>d.id===currentId);
-function save(){
+async function save(){
+ flushFileText();
  clearTimeout(saveTimer);clearTimeout(saveDeadlineTimer);saveTimer=saveDeadlineTimer=null;
  if(storageMode!=='normal'){saveDirty=true;return false;}
- let result;try{result=MidadStorage.commit(localStorage,state(),expectedRaw)}catch(error){result={ok:false,error:String(error)}}
- if(result.ok){expectedRaw=result.raw;saveDirty=false;if(saveProblem){saveProblem=false;$('storageWarning').hidden=true}$('saveState').textContent=result.warning?T('✓ محفوظ — تعذر تحديث النسخة السابقة'):T('✓ محفوظ محلياً');return true}
- if(result.conflict)storageAlert('conflict');else {
-  saveProblem=true;$('storageWarning').hidden=false;
-  $('recoveryMessage').textContent=T('تعذر حفظ أحدث التغييرات. النص موجود في هذه الجلسة فقط؛ نزّل نسخة شاملة قبل مغادرة الصفحة أو مسح بيانات المتصفح.');
-  $('downloadRaw').hidden=true;$('acceptRecovery').hidden=true;$('saveState').textContent=T('⚠ تعذر الحفظ — نزّل نسخة');
- }
- saveDirty=true;return false;
+ const target=editRevision;requestedSave=Math.max(requestedSave,target);
+ if(!saving)saving=(async()=>{
+  do{
+   const capturedRevision=editRevision,capturedDirty=new Map(dirtyDocuments);
+   let result;try{result=await documentStore.commit(state(),{changedIds:[...capturedDirty.keys()]})}catch(error){result={ok:false,error:String(error)}}
+   if(!result.ok){
+    if(result.conflict)storageAlert('conflict');else {
+     saveProblem=true;$('storageWarning').hidden=false;
+     $('recoveryMessage').textContent=T('تعذر حفظ أحدث التغييرات. النص موجود في هذه الجلسة فقط؛ نزّل نسخة شاملة قبل مغادرة الصفحة أو مسح بيانات المتصفح.');
+     $('downloadRaw').hidden=true;$('acceptRecovery').hidden=true;$('saveState').textContent=T('⚠ تعذر الحفظ — نزّل نسخة');
+    }
+    saveDirty=true;return false;
+   }
+   savedRevision=capturedRevision;expectedRaw=result.raw;
+   for(const [id,version] of capturedDirty)if(dirtyDocuments.get(id)===version)dirtyDocuments.delete(id);
+   saveDirty=editRevision>savedRevision;
+   if(saveProblem){saveProblem=false;$('storageWarning').hidden=true}
+   $('saveState').textContent=saveDirty?T('جارٍ الحفظ…'):result.warning?T('✓ محفوظ — تعذر تحديث النسخة السابقة'):T('✓ محفوظ محلياً');
+  }while(savedRevision<requestedSave&&storageMode==='normal');
+  return storageMode==='normal';
+ })().finally(()=>{saving=null});
+ const ok=await saving;return ok&&savedRevision>=target;
 }
-function queueSave(){
+function queueSave(id=currentId){
+ editRevision++;if(id)dirtyDocuments.set(id,editRevision);
  saveDirty=true;clearTimeout(saveTimer);
  if(storageMode==='normal'){
   if(!saveProblem)$('saveState').textContent=T('جارٍ الحفظ…');
@@ -50,54 +71,58 @@ function savedStatus(ok){return ok?T('حُفظ النص محليًا.'):T('ال�
 function applyTheme(){document.documentElement.dataset.theme=$('theme').value}
 function prefs(){try{localStorage.setItem(PREF,JSON.stringify({lang:$('language').value,font:$('fontSize').value,beam:$('quality').value,theme:$('theme').value}))}catch{}}
 $('downloadRaw').onclick=()=>saveFile(recoveryRaw??'','midad-recovery-original.txt','text/plain;charset=utf-8');
-$('acceptRecovery').onclick=()=>{
- if(storageMode!=='recovery'||!confirm(T('اعتماد البيانات الظاهرة؟ سيحاول مداد حفظ نسخة من الأصل التالف قبل استبداله.')))return;
- let result;try{result=MidadStorage.recover(localStorage,state(),expectedRaw,recoveryRaw)}catch(error){result={ok:false,error:String(error)}}
- if(!result.ok){toast(T('تعذر الاسترداد الآمن. نزّل النسخة الاحتياطية أولاً.'));return}
- expectedRaw=result.raw;recoveryRaw=null;storageMode='normal';$('storageWarning').hidden=true;saveDirty=false;$('saveState').textContent=T('✓ تم الاسترداد والحفظ');toast(T('تم حفظ البيانات واستبقاء الأصل'))
+$('acceptRecovery').onclick=async()=>{
+ if(busy!=='idle'||storageMode!=='recovery'||!confirm(T('اعتماد البيانات الظاهرة مع الاحتفاظ بالأصل وأي تغييرات من تبويب قديم؟')))return;
+ setBusy('loading');
+ try{
+  const result=await documentStore.recover(state());
+  if(!result.ok){toast(T('تعذر الاسترداد الآمن. نزّل النسخة الاحتياطية أولاً.'));return}
+  if(result.state)adopt(result.state);
+  expectedRaw=result.raw;recoveryRaw=null;storageMode='normal';$('storageWarning').hidden=true;saveDirty=false;dirtyDocuments.clear();savedRevision=++editRevision;requestedSave=savedRevision;renderDoc(false);$('saveState').textContent=T('✓ تم الاسترداد والحفظ');toast(T('تم حفظ البيانات واستبقاء الأصل'));
+ }catch{toast(T('تعذر الاسترداد الآمن. نزّل النسخة الاحتياطية أولاً.'))}
+ finally{setBusy('idle')}
 };
-window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue!==expectedRaw){storageAlert('conflict')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveDirty)save()});
 function track(){cursor={start:editor.selectionStart,end:editor.selectionEnd}}
-function words(s){return s.trim()?s.trim().split(/\s+/u).length:0}
-function counts(){$('wordCount').textContent=words(editor.value)+T(' كلمة');$('charCount').textContent=editor.value.length+T(' حرف');$('noteCount').textContent=doc().notes.length+T(' حاشية')}
+function words(s){return MidadTextMetrics.words(s)}
+function counts(edit){const value=doc().text;if(edit&&typeof edit.source==='string'&&Number.isInteger(edit.start))textMetrics.replace(edit.source,edit.start,edit.end,edit.replacement,value);else if(textMetrics.source!==value)textMetrics.reset(value);$('wordCount').textContent=textMetrics.words+T(' كلمة');$('charCount').textContent=value.length+T(' حرف');$('noteCount').textContent=doc().notes.length+T(' حاشية')}
 function renderSelect(){
  const sel=$('docSelect');sel.replaceChildren();
- for(const d of docs){const o=document.createElement('option');o.value=d.id;o.textContent=d.title||T('مستند دون عنوان');sel.append(o)}
+  for(const d of docs){const o=document.createElement('option');o.value=d.id;o.textContent=(d.title||T('مستند دون عنوان'))+(d.recoveredFromLegacy?T(' — نسخة مستعادة'):'');sel.append(o)}
  sel.value=currentId
 }
-function renderDoc(persist=true){title.value=doc().title;editor.value=doc().text;cursor={start:editor.value.length,end:editor.value.length};editor.setSelectionRange(cursor.start,cursor.end);renderSelect();renderNotes();counts();$('trashBtn').textContent=T('المحذوفات (')+trash.length+')';return persist?save():true}
-function changed(){doc().text=editor.value;track();counts();queueSave()}
+function renderDoc(persist=true){title.value=doc().title;editor.value=doc().text;cursor={start:editor.value.length,end:editor.value.length};editor.setSelectionRange(cursor.start,cursor.end);renderSelect();renderNotes();counts();$('trashBtn').textContent=T('المحذوفات (')+trash.length+')';if(persist){queueSave();return save()}return true}
+function changed(edit){doc().text=editor.value;track();counts(edit);queueSave()}
 editor.addEventListener('input',changed);
 for(const e of ['click','keyup','select','focus','blur'])editor.addEventListener(e,track);
 title.addEventListener('input',()=>{doc().title=title.value;renderSelect();queueSave()});
 $('docSelect').onchange=e=>{currentId=e.target.value;renderDoc()};
-$('newBtn').onclick=()=>{const d=makeDoc();docs.unshift(d);currentId=d.id;renderDoc();title.focus();title.select();toast(storageMode==='normal'&&!saveDirty?T('تم إنشاء مستند جديد'):T('أُنشئ المستند في الجلسة؛ نزّل نسخة'))};
-$('deleteDoc').onclick=()=>{if(!confirm(T('نقل هذا المستند وحواشيه إلى سلة المحذوفات؟ يمكنك استعادته لاحقاً.')))return;
- const st=state();MidadStorage.moveToTrash(st,currentId,makeDoc);adopt(st);const ok=renderDoc();toast(ok?T('نُقل المستند إلى المحذوفات'):T('نُقل في الجلسة فقط؛ نزّل نسخة احتياطية'))
+$('newBtn').onclick=async()=>{const d=makeDoc();docs.unshift(d);currentId=d.id;const ok=await renderDoc();title.focus();title.select();toast(ok?T('تم إنشاء مستند جديد'):T('أُنشئ المستند في الجلسة؛ نزّل نسخة'))};
+$('deleteDoc').onclick=async()=>{if(!confirm(T('نقل هذا المستند وحواشيه إلى سلة المحذوفات؟ يمكنك استعادته لاحقاً.')))return;
+ queueSave(currentId);const st=state();MidadStorage.moveToTrash(st,currentId,makeDoc);adopt(st);const ok=await renderDoc();toast(ok?T('نُقل المستند إلى المحذوفات'):T('نُقل في الجلسة فقط؛ نزّل نسخة احتياطية'))
 };
-$('duplicateDoc').onclick=()=>{const d={...makeDoc((doc().title||T('مستند'))+T(' — نسخة')),text:doc().text,notes:doc().notes.map(n=>({...n}))};docs.unshift(d);currentId=d.id;const ok=renderDoc();toast(ok?T('تم إنشاء نسخة مستقلة'):T('أُنشئت نسخة في الجلسة فقط'))};
+$('duplicateDoc').onclick=async()=>{const d={...makeDoc((doc().title||T('مستند'))+T(' — نسخة')),text:doc().text,notes:doc().notes.map(n=>({...n}))};docs.unshift(d);currentId=d.id;const ok=await renderDoc();toast(ok?T('تم إنشاء نسخة مستقلة'):T('أُنشئت نسخة في الجلسة فقط'))};
 function renderTrash(){
  const list=$('trashList');list.replaceChildren();
  if(!trash.length){const p=document.createElement('p');p.className='muted';p.textContent=T('لا توجد مستندات محذوفة.');list.append(p);return}
  for(const d of trash){
   const row=document.createElement('div');row.className='trash-row';const label=document.createElement('div');const name=document.createElement('strong');name.textContent=d.title||T('مستند دون عنوان');const date=document.createElement('small');date.textContent=d.deletedAt?new Date(d.deletedAt).toLocaleString('ar-SA'):'';label.append(name,date);
-  const restore=document.createElement('button');restore.className='secondary';restore.textContent=T('استعادة');restore.onclick=()=>{const st=state();MidadStorage.restore(st,d.id);adopt(st);const ok=renderDoc();renderTrash();toast(ok?T('تمت استعادة المستند'):T('تمت الاستعادة في الجلسة فقط'))};
-  const remove=document.createElement('button');remove.className='quiet';remove.textContent=T('حذف نهائي');remove.onclick=()=>{if(!confirm(T('حذف هذا المستند من السلة نهائياً؟ يُنصح بتنزيل نسخة شاملة أولاً.')))return;trash=trash.filter(v=>v.id!==d.id);const ok=renderDoc();renderTrash();toast(ok?T('تم الحذف النهائي'):T('تعذر تثبيت الحذف؛ نزّل نسخة'))};row.append(label,restore,remove);list.append(row)
+   const restore=document.createElement('button');restore.className='secondary';restore.textContent=T('استعادة');restore.onclick=async()=>{const st=state();MidadStorage.restore(st,d.id);adopt(st);const ok=await renderDoc();renderTrash();toast(ok?T('تمت استعادة المستند'):T('تمت الاستعادة في الجلسة فقط'))};
+   const remove=document.createElement('button');remove.className='quiet';remove.textContent=T('حذف نهائي');remove.onclick=async()=>{if(!confirm(T('حذف هذا المستند من السلة نهائياً؟ يُنصح بتنزيل نسخة شاملة أولاً.')))return;trash=trash.filter(v=>v.id!==d.id);const ok=await renderDoc();renderTrash();toast(ok?T('تم الحذف النهائي'):T('تعذر تثبيت الحذف؛ نزّل نسخة'))};row.append(label,restore,remove);list.append(row)
  }
 }
 $('trashBtn').onclick=()=>{renderTrash();$('trashDialog').showModal()};
-$('backupAll').onclick=()=>{saveFile(MidadStorage.backup(state()),'midad-backup-'+new Date().toISOString().slice(0,10)+'.json','application/json');toast(T('تم طلب تنزيل النسخة الشاملة'))};
+$('backupAll').onclick=()=>{flushFileText();saveFile(MidadStorage.backup(state()),'midad-backup-'+new Date().toISOString().slice(0,10)+'.json','application/json');toast(T('تم طلب تنزيل النسخة الشاملة'))};
 
 for(const id of ['fontSize','quality','theme'])$(id).onchange=()=>{editor.style.fontSize=$('fontSize').value+'px';applyTheme();prefs()};
 window.addEventListener('beforeunload',e=>{if(saveDirty||mic||busy==='finishing'||temporaryAudio){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pagehide',()=>{if(saveDirty)save();recordingSession?.checkpoint();if(mic)closeMic()});
-$('saveNow').onclick=()=>toast(save()?T('تم الحفظ محلياً'):T('تعذر الحفظ؛ نزّل نسخة احتياطية'));
+$('saveNow').onclick=async()=>toast(await save()?T('تم الحفظ محلياً'):T('تعذر الحفظ؛ نزّل نسخة احتياطية'));
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3400)}
 function insert(s,{focus=true,space=false}={}){
  let a=Math.min(cursor.start,editor.value.length),b=Math.min(cursor.end,editor.value.length);
  if(space&&a>0&&!/\s$/.test(editor.value.slice(0,a))&&!/^[\s،؛:.!؟!?»\]\)]/.test(s))s=' '+s;
- if(focus)editor.focus();editor.setRangeText(s,a,b,'end');changed();
+  const source=doc().text;if(focus)editor.focus();editor.setRangeText(s,a,b,'end');changed({source,start:a,end:b,replacement:s});
 }
 function setCaret(i){i=Math.min(editor.value.length,Math.max(0,i));editor.setSelectionRange(i,i);cursor={start:i,end:i}}
 function punctuation(value){
@@ -156,10 +181,10 @@ function openNote(){
  },{once:true}))
 }
 $('addFootnote').onclick=$('addFootnote2').onclick=()=>manualAction(openNote);
-$('saveNote').onclick=()=>{
+$('saveNote').onclick=async()=>{
  if(!pendingNote||pendingNote.docId!==currentId)return;let t=$('noteBody').value.trim();if(!t){$('noteBody').focus();return}
  const n=nextNum();doc().notes.push({number:n,text:t});const at=pendingNote.end;
- $('noteDialog').close();cursor={start:at,end:at};insert(marker(n));renderNotes();save();toast(T('تمت إضافة الحاشية ')+marker(n))
+  $('noteDialog').close();cursor={start:at,end:at};insert(marker(n));renderNotes();await save();toast(T('تمت إضافة الحاشية ')+marker(n))
 };
 function fullText(d){return d.title+'\n\n'+d.text.replace(/^#{1,2}[ \t]+/gm,'')+(d.notes.length?T('\n\nالحواشي والمراجع\n')+d.notes.map(n=>marker(n.number)+' '+n.text).join('\n\n'):'')}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,21 +201,30 @@ $('exportTxt').onclick=()=>{download('\ufeff'+fullText(doc()),'txt','text/plain;
 $('exportHtml').onclick=()=>{download(htmlDoc(doc()),'html','text/html;charset=utf-8');$('exportDialog').close()};
 $('exportMd').onclick=()=>{const d=doc();download('# '+d.title+'\n\n'+d.text.replace(referencePattern(),(m,n)=>{const id=normalizeNumber(n);return d.notes.some(x=>String(x.number)===id)?'[^'+id+']':m})+(d.notes.length?'\n\n'+d.notes.map(n=>'[^'+n.number+']: '+n.text.replace(/\n/g,'\n    ')).join('\n'):'')+'\n','md','text/markdown;charset=utf-8');$('exportDialog').close()};
 $('exportJson').onclick=()=>{download(JSON.stringify({version:1,document:doc()},null,2),'json','application/json');$('exportDialog').close()};
+$('exportBeforeUpdate').onclick=async()=>{
+ try{const raw=await documentStore.original();if(raw===null)throw Error();saveFile(MidadStorage.backup(MidadStorage.decode(raw)),'midad-before-update.json','application/json');$('exportDialog').close()}
+ catch{toast(T('تعذر قراءة نسخة ما قبل التحديث. لم نغيّر البيانات المحفوظة.'))}
+};
 $('importJson').onclick=$('importAll').onclick=()=>$('importInput').click();
 $('importInput').onchange=async()=>{
  const input=$('importInput');
+ if(busy!=='idle'){input.value='';return}
+ const g=generation;let importing=false;
  try{
   const f=input.files[0];if(!f)return;
-  if(f.size>64*1024*1024)throw Error(T('الملف كبير جداً'));
-  const incoming=MidadStorage.parseBackup(await f.text());
+   importing=true;setBusy('importing');status(T('جارٍ قراءة النسخة الاحتياطية والتحقق منها…'));
+   const raw=await f.text();if(g!==generation)return;
+   const incoming=MidadStorage.parseBackup(raw);
   const count=incoming.docs.length+incoming.trash.length;
-  if(!confirm(T('استيراد ')+count+T(' مستند/مستندات كنسخ جديدة دون استبدال المستندات الحالية؟')))return;
+   if(!confirm(T('استيراد ')+count+T(' مستند/مستندات كنسخ جديدة دون استبدال المستندات الحالية؟'))){status(T('أُلغي الاستيراد.'));return}
   const copyDoc=d=>({...makeDoc(d.title),text:d.text,notes:d.notes.map(n=>({...n})),...(d.deletedAt?{deletedAt:d.deletedAt}:{})});
-  const added=incoming.docs.map(copyDoc);docs.unshift(...added);trash.unshift(...incoming.trash.map(copyDoc));if(added.length)currentId=added[0].id;
-  const ok=renderDoc();if($('exportDialog').open)$('exportDialog').close();
+   const added=incoming.docs.map(copyDoc),addedTrash=incoming.trash.map(copyDoc);docs.unshift(...added);trash.unshift(...addedTrash);if(added.length)currentId=added[0].id;
+   for(const document of [...added,...addedTrash])queueSave(document.id);
+   const ok=await renderDoc();if(g!==generation)return;if($('exportDialog').open)$('exportDialog').close();
   toast(ok?T('تم الاستيراد دون استبدال المستندات'):T('استُوردت النسخة في الجلسة فقط؛ نزّل نسخة شاملة'))
+   status(savedStatus(ok),ok?'success':'error');
  }catch(err){toast(T('تعذر الاستيراد: ')+(err.message||T('ملف غير صالح')))}
- finally{input.value=''}
+  finally{input.value='';if(importing&&g===generation)setBusy('idle')}
 };
 $('printBtn').onclick=()=>{const frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0';document.body.append(frame);frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{toast(T('تعذرت الطباعة، نزّل مستند HTML واطبعه'))}setTimeout(()=>frame.remove(),60000)};frame.srcdoc=htmlDoc(doc())};
 $('helpBtn').onclick=()=>$('helpDialog').showModal();
@@ -202,7 +236,7 @@ let worker=null,engineLoaded=false,loadedModelFile=null,loadPromise=null,waiter=
 let committed=[],openWords=[],tailWords=[],live=null,phase='idle',pendingAudio=[],actions=[],stopRequested=false,micPausedForNote=false,micHadText=false,flushSeq=0,drainId=0,drainTimer=0,stopFlushId=0,stopFlushTimer=0,captureStopPromise=null,captureStopResolve=null;
 let recordingSession=null,captureFinalizePromise=null,captureOutcome='complete',endingPromise=null,flowEnding=false,micQueuedSamples=0,temporaryAudio=false,currentRecordingId=null;
 const MIC_MAX_QUEUED_SAMPLES=80000;
-let fileAt=0,fileBatches=[],fileManualRunning=false,fileDone=false,fileHadText=false,fileAbort=null,fileLastSave=0,verifiedLink=null;
+let fileAt=0,fileBatches=[],fileManualRunning=false,fileDone=false,fileHadText=false,fileAbort=null,verifiedLink=null,fileInsertText='',fileRenderTimer=null,fileActionBarrier=null,fileLastSave=0;
 function status(s,kind=''){$('status').textContent=s;$('status').className='status'+(kind?' '+kind:'')}
 function progress(n){$('progress').hidden=n===null;if(n!==null)$('progress').value=Math.min(100,Math.max(0,n))}
 function setBusy(b){
@@ -210,12 +244,12 @@ function setBusy(b){
  document.documentElement.dataset.busy=b;
  $('mobileStop').hidden=!isMic;$('mobileStatus').textContent=isMic?T('الإملاء جارٍ'):b==='finishing'?T('جارٍ إنهاء التسجيل'):T('جارٍ التفريغ');
  $('mobileControls').hidden=!(isMic||b==='file'||b==='finishing');
- $('micTab').disabled=!isIdle;$('fileTab').disabled=!isIdle;$('linkTab').disabled=!isIdle;$('interfaceLanguage').disabled=!isIdle;$('language').disabled=!isIdle;$('quality').disabled=!isIdle;$('prepareModel').disabled=!isIdle;
+ $('micTab').disabled=!isIdle;$('fileTab').disabled=!isIdle;$('linkTab').disabled=!isIdle;if($('interfaceLanguage'))$('interfaceLanguage').disabled=!isIdle;$('language').disabled=!isIdle;$('quality').disabled=!isIdle;$('prepareModel').disabled=!isIdle;
  $('micTestBtn').disabled=!isIdle;$('micBtn').disabled=!isIdle&&!isMic;$('micBtn').classList.toggle('danger',isMic);$('micCircle').classList.toggle('recording',isMic);
  $('micBtn').textContent=isMic?T('■ إيقاف الإملاء'):T('● بدء الإملاء');
  $('fileInput').disabled=!isIdle;$('fileReader').disabled=!isIdle;$('transcribeBtn').disabled=!isIdle||!selectedFile;
  $('linkInput').disabled=!isIdle;$('checkLink').disabled=!isIdle||!$('linkInput').value.trim();$('linkTranscribeBtn').disabled=!isIdle||!verifiedLink;
- $('cancelBtn').hidden=isIdle||isMic;
+ $('cancelBtn').hidden=!documentsReady||isIdle||isMic;
  for(const id of ['newBtn','docSelect','deleteDoc','duplicateDoc','trashBtn','recordingsBtn','importAll','quickDocx','exportBtn','searchBtn','findNext','replaceAll','cleanBtn','printBtn'])$(id).disabled=!isIdle;
  for(const id of ['addFootnote','addFootnote2','deleteWord','lineBtn','paraBtn','heading1Btn','heading2Btn'])$(id).disabled=!canTools;
  document.querySelectorAll('[data-insert]').forEach(b=>b.disabled=!canTools);
@@ -289,7 +323,7 @@ function beginSegment(at){
 function renderLive(){
  if(!live)return;const text=joinWords([...committed,...openWords,...tailWords]);
  const r=MidadLive.compose(editor.value,live.start,live.end,text);
- if(editor.value.slice(live.start,live.end)!==r.replacement){editor.setRangeText(r.replacement,live.start,live.end,'end');live.end=r.end;live.caret=r.caret;setCaret(r.caret);changed();if(live.end>=editor.value.length-1)editor.scrollTop=editor.scrollHeight}
+ if(editor.value.slice(live.start,live.end)!==r.replacement){const source=doc().text,start=live.start,end=live.end;editor.setRangeText(r.replacement,start,end,'end');live.end=r.end;live.caret=r.caret;setCaret(r.caret);changed({source,start,end,replacement:r.replacement});if(live.end>=editor.value.length-1)editor.scrollTop=editor.scrollHeight}
  else {live.caret=r.caret;live.end=r.end}
  if(text)micHadText=true
 }
@@ -343,9 +377,9 @@ function onMicFrame(e,g){
  if(phase==='stream'||phase==='draining')sendMicAudio(x);else pendingAudio.push(x)
 }
 function sendMicAudio(x){micQueuedSamples+=x.length;worker.postMessage({type:'audio',x},[x.buffer])}
-function finishMicRun(){
+async function finishMicRun(){
  live=null;phase='idle';pendingAudio=[];actions=[];stopRequested=false;captureStopPromise=null;micPausedForNote=false;
- progress(null);setBusy('idle');const ok=save();$('micHint').textContent=T('تم إيقاف التسجيل');
+ const g=generation;progress(null);const ok=await save();if(g!==generation||flowEnding)return;setBusy('idle');$('micHint').textContent=T('تم إيقاف التسجيل');
  status((micHadText?T('اكتمل الإملاء.'):T('لم يُكتشف كلام واضح. تأكد من الميكروفون.'))+' '+savedStatus(ok),ok&&micHadText?'success':!ok?'error':'')
 }
 async function finishMicSegment(){
@@ -357,7 +391,7 @@ async function finishMicSegment(){
    if(stopRequested)await (captureFinalizePromise||captureStopPromise||Promise.resolve());
   if(g!==generation)return;
   const frames=pendingAudio;pendingAudio=[];
-  if(stopRequested&&!frames.length){finishMicRun();return}
+   if(stopRequested&&!frames.length){await finishMicRun();return}
   beginSegment(cursor.end);
    for(const x of frames)sendMicAudio(x);
   if(stopRequested){phase='flushing';worker.postMessage({type:'stop'})}
@@ -366,28 +400,46 @@ async function finishMicSegment(){
 }
 function appendFileBatch(list){
  const text=joinWords(list);if(!text)return;
- const r=MidadLive.compose(editor.value,fileAt,fileAt,text);
- editor.setRangeText(r.replacement,fileAt,fileAt,'end');fileAt=r.caret;setCaret(fileAt);changed();fileHadText=true;if(Date.now()-fileLastSave>=10000){fileLastSave=Date.now();save()}if(fileAt>=editor.value.length-1)editor.scrollTop=editor.scrollHeight
+ fileInsertText+=MidadLive.compose(fileInsertText,fileInsertText.length,fileInsertText.length,text).replacement;
+ if(fileInsertText.length>=8192)flushFileText();else if(!fileRenderTimer)fileRenderTimer=setTimeout(flushFileText,80);
 }
-function finishFile(){
+function flushFileText(){
+ clearTimeout(fileRenderTimer);fileRenderTimer=null;if(!fileInsertText)return;
+ const text=fileInsertText;fileInsertText='';const source=doc().text,start=fileAt,r=MidadLive.compose(source,start,start,text);
+ editor.setRangeText(r.replacement,start,start,'end');fileAt=r.caret;setCaret(fileAt);changed({source,start,end:start,replacement:r.replacement});fileHadText=true;
+ if(fileAt>=editor.value.length-1)editor.scrollTop=editor.scrollHeight;
+}
+async function finishFile(){
  if(fileManualRunning)return;
  for(const list of fileBatches.splice(0))appendFileBatch(list);
- setCaret(fileAt);progress(null);setBusy('idle');const ok=save();
+ flushFileText();setCaret(fileAt);progress(null);setBusy('finishing');const g=generation,ok=await save();if(g!==generation||flowEnding)return;setBusy('idle');
  status((fileHadText?T('اكتمل التفريغ وأُدرج النص مباشرةً في المستند.'):T('اكتمل التفريغ، ولم يُكتشف كلام واضح.'))+' '+savedStatus(ok),ok?'success':'error')
 }
 async function runFileActions(){
  if(fileManualRunning)return;
- fileManualRunning=true;const g=generation;
+ flushFileText();fileManualRunning=true;const g=generation;let release;
+ const barrier=new Promise(resolve=>{release=resolve});fileActionBarrier=barrier;
  try{
   while(actions.length){setCaret(fileAt);await actions.shift()();if(g!==generation)return;fileAt=cursor.end}
   for(const list of fileBatches.splice(0))appendFileBatch(list);
-  fileManualRunning=false;if(fileDone)finishFile()
- }catch(err){if(g===generation)fail(err)}
+   flushFileText();
+  }catch(err){if(g===generation)await fail(err)}
+  finally{release();if(fileActionBarrier===barrier){fileActionBarrier=null;fileManualRunning=false}}
+ if(g===generation&&fileDone)await finishFile();
+}
+function waitForFileTools(signal){
+ const barrier=fileActionBarrier;if(!barrier)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const finish=error=>{signal.removeEventListener('abort',abort);error?reject(error):resolve()};
+  const abort=()=>finish(new DOMException(T('أُلغيت العملية'),'AbortError'));
+  if(signal.aborted){abort();return}
+  signal.addEventListener('abort',abort,{once:true});barrier.then(()=>finish(),finish);
+ });
 }
 function manualAction(action){
  if(busy==='idle'){try{Promise.resolve(action()).catch(e=>toast(e?.message||T('تعذر تنفيذ الأمر')))}catch(e){toast(e?.message||T('تعذر تنفيذ الأمر'))}return}
  if(busy==='recording'){actions.push(action);status(T('جارٍ تثبيت الكلام السابق لتنفيذ الأمر…'));if(phase==='stream')requestDrain();return}
- if(busy==='file'){actions.push(action);runFileActions()}
+ if(busy==='file'){flushFileText();actions.push(action);runFileActions()}
 }
 function handleWorker(e){
  const m=e.data;
@@ -412,6 +464,7 @@ function handleWorker(e){
 }
 function resetFlow(){
  fileAbort?.abort();fileAbort=null;
+ clearTimeout(fileRenderTimer);fileRenderTimer=null;fileInsertText='';fileActionBarrier=null;
  clearTimeout(drainTimer);clearTimeout(stopFlushTimer);live=null;phase='idle';actions=[];pendingAudio=[];fileBatches=[];fileManualRunning=false;fileDone=false;stopRequested=false;micPausedForNote=false;captureStopPromise=null;captureFinalizePromise=null;captureOutcome='complete';micQueuedSamples=0;
  if(captureStopResolve){captureStopResolve();captureStopResolve=null}
 }
@@ -452,9 +505,10 @@ function endRun(err,cancelled=false){
  endingPromise=(async()=>{
   await stopCaptureWithFlush('interrupted');
   for(const list of fileBatches.splice(0))appendFileBatch(list);
+  flushFileText();
   resetEngine(err?.message||T('أُلغيت العملية'));resetFlow();
   if($('noteDialog').open)$('noteDialog').close();
-  clearInterval(tick);setBusy('idle');progress(null);const ok=save();
+  clearInterval(tick);progress(null);const ok=await save();setBusy('idle');
   const message=cancelled?T('أُلغيت العملية.'):T('تعذر إكمال العملية: ')+(err?.message||err);
   status(message+' '+savedStatus(ok),cancelled&&ok?'':'error');$('micHint').textContent=T('ضع المؤشر في المحرر ثم ابدأ الإملاء.');
  })().finally(()=>{flowEnding=false;endingPromise=null});
@@ -563,8 +617,11 @@ async function transcribeMedia(source,remote){
     else status(T('قراءة الملف بوساطة المتصفح؛ قد تحتاج ذاكرة إضافية…'))
    },
    onChunk:async(pcm,info)=>{
+    await waitForFileTools(ctrl.signal);
     if(g!==generation||ctrl.signal.aborted)throw Error(T('أُلغيت العملية'));
     await request({type:'fileChunk',x:pcm},'fileChunkDone',[pcm.buffer]);
+    flushFileText();
+    if(saveDirty&&Date.now()-fileLastSave>=2000){fileLastSave=Date.now();await save()}
     if(g!==generation||ctrl.signal.aborted)throw Error(T('أُلغيت العملية'));
     const d=info.total||total,p=d?Math.min(99,100*info.seconds/d):null;progress(p);
     status(T('جارٍ التفريغ ')+(remote?T('من الرابط'):mode==='incremental'?T('التدريجي'):T('المحلي'))+'… '+formatDuration(info.seconds)+(d?' / '+formatDuration(d)+' ('+Math.floor(p)+'٪)':''));
@@ -572,8 +629,8 @@ async function transcribeMedia(source,remote){
   });
   if(g!==generation)return;
   status(T('جارٍ تثبيت المقاطع الأخيرة…'));await request({type:'fileEnd'},'filedone');
-  if(g!==generation)return;fileDone=true;finishFile();
- }catch(err){if(g===generation)fail(err)}
+   if(g!==generation)return;fileDone=true;await finishFile();
+  }catch(err){if(g===generation)await fail(err)}
  finally{if(fileAbort===ctrl)fileAbort=null}
 }
 $('cancelBtn').onclick=()=>{if(busy==='checking'){fileAbort?.abort();fileAbort=null;clearLinkVerification();setBusy('idle');progress(null);status(T('أُلغي التحقق من الرابط.'));return}return endRun(null,true)};
@@ -597,7 +654,7 @@ function modelInfo(){
  const m=selectedModel();$('modelInfo').textContent=MidadI18n.t('نموذج مثبت الإصدار')+' · '+(m.bytes/1048576).toFixed(1)+' MiB · '+(m.file==='ar.tzf'?MidadI18n.t('مضمن في المشروع'):MidadI18n.t('يُحمّل عند الطلب ويُخزن محليًا إن أمكن'));
 }
 $('language').onchange=()=>{if(busy!=='idle')return;const m=selectedModel();if(loadedModelFile&&loadedModelFile!==m.file)resetEngine();modelInfo();prefs();status(T('تم اختيار اللغة. يمكنك تجهيز النموذج أو بدء التفريغ.'))};
-$('interfaceLanguage').onchange=()=>{if(busy!=='idle')return;if(saveDirty&&!save()){toast(T('تعذر حفظ المستند؛ نزّل نسخة احتياطية أولًا.'));$('interfaceLanguage').value=MidadI18n.locale;return}MidadI18n.setLocale($('interfaceLanguage').value);location.reload()};
+if($('interfaceLanguage'))$('interfaceLanguage').onchange=async()=>{if(busy!=='idle')return;if((saveDirty||saving)&&!await save()){toast(T('تعذر حفظ المستند؛ نزّل نسخة احتياطية أولًا.'));$('interfaceLanguage').value=MidadI18n.locale;return}MidadI18n.setLocale($('interfaceLanguage').value);location.reload()};
 function recordingWarning(message){$('recordingWarning').hidden=false;$('recordingWarning').textContent=message}
 async function refreshRecordings(){
  try{const recordings=await MidadRecordings.list();temporaryAudio=recordings.some(recording=>!recording.persistent);$('recordingsBtn').textContent=T('التسجيلات المحفوظة')+' ('+recordings.length+')';$('recordingRecovery').hidden=!recordings.length}
@@ -628,5 +685,11 @@ async function renderRecordings(){
 }
 $('recordingsBtn').onclick=async()=>{$('recordingsDialog').showModal();await renderRecordings()};
 $('openRecordings').onclick=()=>$('recordingsBtn').click();
-populateLanguages();load();modelInfo();setBusy('idle');refreshRecordings();
-if(policyBlocksMic()||!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)micPreflight();
+async function initialize(){
+ populateLanguages();setBusy('loading');if($('workspace'))$('workspace').inert=true;
+ await load();modelInfo();documentsReady=true;setBusy('idle');if($('workspace'))$('workspace').inert=false;
+ $('exportBeforeUpdate').hidden=!documentStore.hasOriginal;
+ if($('startupState'))$('startupState').hidden=true;document.documentElement.dataset.ready='true';refreshRecordings();
+ if(policyBlocksMic()||!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)micPreflight();
+}
+globalThis.midadReady=initialize();
