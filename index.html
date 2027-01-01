@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f2f5f4"><title>Midad Global | مداد العالمي</title>
-<link rel="stylesheet" href="style.css?v=global1.2">
+<link rel="stylesheet" href="style.css?v=global1.3">
 </head>
 <body>
-<header class="topbar"><div class="brand"><div class="logo">مـ</div><div><h1>مداد العالمي <small class="version">1.2</small></h1><span>تفريغ محلي متعدد اللغات</span></div></div><div class="head-actions"><label class="theme-control" for="interfaceLanguage">الواجهة <select id="interfaceLanguage"><option value="ar">العربية</option><option value="en">English</option></select></label><label class="theme-control" for="theme">المظهر <select id="theme"><option value="system">النظام</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label><div class="local-badge"><span class="dot"></span> معالجة محلية</div><button id="helpBtn" class="quiet">دليل الاستخدام <span aria-hidden="true">؟</span></button></div></header>
+<header class="topbar"><div class="brand"><div class="logo">مـ</div><div><h1>مداد العالمي <small class="version">1.3</small></h1><span>تفريغ محلي متعدد اللغات</span></div></div><div class="head-actions"><label class="theme-control" for="interfaceLanguage">الواجهة <select id="interfaceLanguage"><option value="ar">العربية</option><option value="en">English</option></select></label><label class="theme-control" for="theme">المظهر <select id="theme"><option value="system">النظام</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label><div class="local-badge"><span class="dot"></span> معالجة محلية</div><button id="helpBtn" class="quiet">دليل الاستخدام <span aria-hidden="true">؟</span></button></div></header>
 <p id="startupState" class="startup-state" role="status">جارٍ فتح المستندات المحفوظة…</p>
 <main class="workspace" id="workspace" inert>
 <aside class="side">
@@ -60,7 +60,7 @@
 <div class="editor-footer"><span id="wordCount">0 كلمة</span><span id="charCount">0 حرف</span><span id="noteCount">0 حاشية</span><button class="quiet" id="deleteDoc">نقل إلى المحذوفات</button></div>
 </div>
 <section class="footnote-card"><div class="footnote-head"><div><h2>الحواشي والمراجع</h2><p>تتحول المراجع المرقمة في المتن إلى حواشٍ سفلية أصلية عند التنزيل بصيغة Word.</p></div><button id="addFootnote2" class="secondary">+ حاشية جديدة</button></div><div id="notesList" class="notes-list"></div></section>
-<footer class="credits" aria-label="حقوق المشروع"><div class="support-credit" lang="ar" dir="rtl"><strong>للتواصل للملاحظات أو الاقتراحات وسؤال الدعم :</strong><br>يرجى مراسلتي عبر الرابط التالي:<br><a href="https://t.me/K_S_A_SA" target="_blank" rel="noopener noreferrer" dir="ltr">https://t.me/K_S_A_SA</a><br>شكرا لمبرمجي المحترف تشات جي بي تي</div><p class="support-en" lang="en" dir="ltr">Feedback, suggestions or support: <a href="https://t.me/K_S_A_SA" target="_blank" rel="noopener noreferrer">Contact on Telegram</a>. Thanks to my professional programmer, ChatGPT.</p><strong>برمجة تشات جي بي تي</strong> · مداد العالمي 1.2 · مشروع مفتوح المصدر · <a href="LICENSE" target="_blank" rel="noopener">GPL-3.0</a><br>يعمل بنموذج <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">TinyASR</a> مفتوح المصدر · <a href="vendor/NOTICE.txt" target="_blank" rel="noopener">المصدر والترخيص</a></footer>
+<footer class="credits" aria-label="حقوق المشروع"><div class="support-credit" lang="ar" dir="rtl"><strong>للتواصل للملاحظات أو الاقتراحات وسؤال الدعم :</strong><br>يرجى مراسلتي عبر الرابط التالي:<br><a href="https://t.me/K_S_A_SA" target="_blank" rel="noopener noreferrer" dir="ltr">https://t.me/K_S_A_SA</a><br>شكرا لمبرمجي المحترف تشات جي بي تي</div><p class="support-en" lang="en" dir="ltr">Feedback, suggestions or support: <a href="https://t.me/K_S_A_SA" target="_blank" rel="noopener noreferrer">Contact on Telegram</a>. Thanks to my professional programmer, ChatGPT.</p><strong>برمجة تشات جي بي تي</strong> · مداد العالمي 1.3 · مشروع مفتوح المصدر · <a href="LICENSE" target="_blank" rel="noopener">GPL-3.0</a><br>يعمل بنموذج <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">TinyASR</a> مفتوح المصدر · <a href="vendor/NOTICE.txt" target="_blank" rel="noopener">المصدر والترخيص</a></footer>
 </section></main>
 <dialog id="helpDialog"><div class="dialog-top"><h2>دليل مداد</h2><button class="quiet close-dialog">إغلاق ✕</button></div><h3>الإملاء والتفريغ</h3><p>ضع المؤشر في موضع الكتابة واختر اللغة واضغط بدء الإملاء. بعد السماح للميكروفون تظهر الكلمات مباشرة في المحرر. اختر ملفاً صوتياً للتفريغ مباشرة في المستند أيضاً. عند أول استخدام يُحمّل نموذج اللغة المختارة وتُفحص بصمته. اختر وضع الدقة حسب سرعة جهازك.</p><h3>التحرير أثناء الإملاء</h3><p>توقف لحظة عن الكلام واضغط زر الترقيم أو السطر أو العنوان أو الحاشية أو «مسح آخر كلمة»، ثم أكمل الإملاء عند ظهور رسالة الاستئناف. يثبت التطبيق الكلام السابق قبل الأمر اليدوي؛ لا حاجة إلى نطق أسماء الأوامر. لإجراء تعديل حر في المتن، أوقف الإملاء ثم حرّر النص.</p><p>عند إضافة حاشية أثناء الإملاء، اكتبها واحفظها ثم يُستأنف التسجيل. تظهر الإحالة في موضعها داخل المتن، وتُصدَّر كحاشية سفلية أصلية في Word.</p><h3>الحفظ</h3><p>تُحفظ المستندات في هذا المتصفح، وليس على خادم. نزّل «نسخة شاملة» لحفظ جميع المستندات والمحذوفات قبل مسح بيانات المتصفح أو الانتقال إلى موقع آخر. يمكنك استعادتها دون حذف البيانات الموجودة. تظل سلة المحذوفات محلية إلى أن تحذف عناصرها نهائياً. يمكن تفريغ الفيديو مباشرةً من تبويب «ملف صوت/فيديو»؛ يقرأ مداد المسار الصوتي فقط دون تحليل الصورة أو النص المكتوب داخل الفيديو. للتفريغ من الإنترنت اختر «رابط مباشر»، الصق رابط ملف HTTPS مسموحًا بقراءته، تحقق منه ثم ابدأ التفريغ. لا تُحفظ الروابط في بيانات المستندات. يعمل التفريغ وفق ترميزات الصوت التي يدعمها متصفحك؛ يفضّل Chrome أو Edge حديثان.</p><button class="primary close-dialog wide">فهمت</button></dialog>
 <dialog id="exportDialog"><div class="dialog-top"><h2>تنزيل المستند</h2><button class="quiet close-dialog">إغلاق ✕</button></div><p>اختر صيغة تشمل متن النص والحواشي.</p><button id="exportDocx" class="export-option word-option"><b>مستند Word (DOCX)</b><span>قابل للتحرير · حواشٍ سفلية أصلية · أنماط عناوين نصية</span></button><button id="exportTxt" class="export-option"><b>نص عادي TXT</b><span>مناسب للنسخ والتعديل في أي برنامج</span></button><button id="exportHtml" class="export-option"><b>مستند HTML</b><span>تنسيق قابل للطباعة والفتح في برامج التحرير</span></button><button id="exportMd" class="export-option"><b>Markdown (MD)</b><span>نص منظم بالعناوين والحواشي</span></button><button id="exportJson" class="export-option"><b>نسخة احتياطية JSON</b><span>استرجاع المستند وحواشيه في مداد</span></button><button id="exportBeforeUpdate" class="export-option" hidden><b>نسخة المستندات قبل التحديث</b><span>تنزيل النسخة القديمة التي احتُفظ بها عند ترحيل الحفظ</span></button><button id="importJson" class="export-option"><b>استيراد نسخة احتياطية</b><span>إضافة مستند محفوظ سابقاً</span></button></dialog>
@@ -70,15 +70,17 @@
 <input id="importInput" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="mobileControls" class="mobile-controls" hidden><span id="mobileStatus" role="status"></span><button id="mobileEditor" class="secondary">عرض النص</button><button id="mobileStop" class="primary danger">إيقاف الإملاء</button></div>
-<script src="i18n.js?v=global1.2" defer></script>
+<script src="i18n.js?v=global1.3" defer></script>
 <script src="model-catalog.js?v=global1" defer></script>
 <script src="docx-export.js?v=2" defer></script>
 <script src="live-edit.js?v=1" defer></script>
 <script src="storage.js?v=12" defer></script>
-<script src="document-store.js?v=global1.2" defer></script>
-<script src="text-metrics.js?v=global1.2" defer></script>
-<script src="recordings.js?v=global1.2" defer></script>
+<script src="document-store.js?v=global1.3" defer></script>
+<script src="text-metrics.js?v=global1.3" defer></script>
+<script src="recordings.js?v=global1.3" defer></script>
 <script src="asset-manifest.js?v=12" defer></script>
-<script src="file-audio.js?v=global1.2" defer></script>
-<script src="app.js?v=global1.2" defer></script>
+<script src="file-audio.js?v=global1.3" defer></script>
+<script src="vendor/editor/editor-core.min.js?v=1" defer></script>
+<script src="editor.js?v=1" defer></script>
+<script src="app.js?v=global1.3" defer></script>
 </body></html>

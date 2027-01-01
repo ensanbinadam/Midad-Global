@@ -17,7 +17,7 @@ async function harness(initial = {}, corruptAsset=false) {
   }
  }
  const $=id=>{if(!els.has(id))els.set(id,E(id));return els.get(id)};
- const context=vm.createContext({console,crypto:crypto.webcrypto,
+ const context=vm.createContext({MidadEditor:{create:el=>Object.assign(el,{load(value){this.value=value},refresh(){}})},console,crypto:crypto.webcrypto,
    setTimeout,clearTimeout,setInterval,clearInterval,URL,Blob,Response,TextEncoder,TextDecoder,Uint8Array,Float32Array,ArrayBuffer,DecompressionStream,AbortController,DOMException,
    window:{isSecureContext:true,addEventListener:(k,f)=>events.set(k,f)},
    document:{getElementById:$,createElement:()=>E('created'+(++ids)),querySelectorAll:()=>[],addEventListener(){},documentElement:{dataset:{}},body:E('body'),baseURI:'https://midad.invalid/project/'},

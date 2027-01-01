@@ -43,7 +43,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   await page.locator('#interfaceLanguage').selectOption('ar');
   await page.waitForFunction(()=>document.documentElement.lang==='ar');
   await ready(page);
-  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');assert.equal(await page.locator('#editor').inputValue(),'A global document.');
+  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');assert.equal(await page.evaluate(()=>editor.value),'A global document.');
   assert.equal(await page.evaluate(()=>localStorage.getItem('midad.documents.v1')),'ARABIC-PROJECT-UNTOUCHED');
   assert.deepEqual(errors,[]);
   console.log('PASS Arabic and English UI, 94 options, exact contact link, caches, and independent Arabic project storage');

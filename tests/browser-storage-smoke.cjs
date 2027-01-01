@@ -44,7 +44,7 @@ const server=http.createServer((req,res)=>{
    await finishFile();return {writes,words:textMetrics.words,fullCount:MidadTextMetrics.words(editor.value),endsCorrectly:editor.value.endsWith('مقطع999')};
   });
   assert.ok(burst.writes<10);assert.equal(burst.words,burst.fullCount);assert.equal(burst.endsCorrectly,true);
-  console.log('PASS '+sizes.total+'-character library beyond legacy storage capacity, '+length+'-character active transcript; 1,000 commits used '+burst.writes+' textarea updates');
+  console.log('PASS '+sizes.total+'-character library beyond legacy storage capacity, '+length+'-character active transcript; 1,000 commits used '+burst.writes+' editor updates');
 
   // Preserve independent copies if an older release explicitly restores its previous data.
   await old.evaluate(({key,legacy})=>{legacy.docs[0].text='تغيير تبويب قديم[1]';localStorage.setItem(key,JSON.stringify(legacy))},{key,legacy});
@@ -57,7 +57,7 @@ const server=http.createServer((req,res)=>{
 
   const fallbackContext=await browser.newContext({locale:'ar-SA'}),fallback=await fallbackContext.newPage();
   await fallback.addInitScript(({key,legacy})=>{Object.defineProperty(globalThis,'indexedDB',{value:undefined});localStorage.setItem(key,JSON.stringify(legacy))},{key,legacy});
-  await fallback.goto(url);await ready(fallback);assert.equal(await fallback.evaluate(()=>documentStore.backend),'legacy');assert.equal(await fallback.locator('#editor').inputValue(),'المتن[1]');
+  await fallback.goto(url);await ready(fallback);assert.equal(await fallback.evaluate(()=>documentStore.backend),'legacy');assert.equal(await fallback.evaluate(()=>editor.value),'المتن[1]');
   await fallback.locator('#editor').fill('حفظ متوافق[1]');await waitSavedText(fallback,'حفظ متوافق');await fallbackContext.close();
   console.log('PASS legacy fallback remains usable when IndexedDB is unavailable');
  }finally{await browser?.close();server.close()}

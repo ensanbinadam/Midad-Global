@@ -13,11 +13,14 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run build:editor
+      - run: git diff --exit-code -- vendor/editor
       - run: npm test
       - run: npm run test:engine
       - run: npm run test:long
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:editor
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/midad-test-models

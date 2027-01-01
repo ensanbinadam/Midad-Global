@@ -27,7 +27,7 @@ async function microphone(page){
   const url='http://127.0.0.1:'+server.address().port;
   await page.goto(url);
   await ready(page);
-  assert.equal(await page.locator('#editor').inputValue(),legacy.docs[0].text);
+  assert.equal(await page.evaluate(()=>editor.value),legacy.docs[0].text);
   assert.deepEqual(await page.evaluate(()=>({docs:state().docs.length,trash:state().trash.length,note:doc().notes[0].text})),{docs:2,trash:1,note:'مرجع محفوظ'});
   console.log('PASS existing documents, footnotes and trash load unchanged');
 
@@ -109,7 +109,7 @@ async function microphone(page){
   const second=await context.newPage();await second.goto(url);await ready(second);
   await second.locator('#editor').fill('عمل تبويب ثان[1]');
   await page.waitForFunction(()=>document.getElementById('storageWarning').hidden===false);
-  const otherText=await second.locator('#editor').inputValue();
+  const otherText=await second.evaluate(()=>editor.value);
   await page.evaluate(()=>{editor.value='نسخة في تبويب قديم';changed();save()});
   assert.equal((await savedState(second)).docs[0].text,otherText);
   await second.close();assert.deepEqual(errors,[]);

@@ -26,3 +26,9 @@ pinned upstream revision; the Arabic model remains bundled. The model catalog
 and SHA-256 / byte-length verification data for all 37 model groups are in
 tinyasr/global-models.json. The corresponding sources and license remain
 available at the pinned upstream URL above. No mutable branch URL is used.
+
+Self-hosted CodeMirror viewport editor and dependencies: MIT.
+Pinned versions, complete license texts and SHA-256: editor/NOTICE.txt,
+editor/versions.json and editor/SHA256SUMS.
+Upstream: https://codemirror.net/ ; https://github.com/codemirror
+Rebuild: npm ci && npm run build:editor (editor-core.js, scripts/build-editor.cjs).

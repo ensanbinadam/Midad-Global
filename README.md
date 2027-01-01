@@ -1,4 +1,4 @@
-# مداد العالمي | Midad Global 1.2
+# مداد العالمي | Midad Global 1.3
 
 محرر حر ومجاني للإملاء وتفريغ الكلام من الميكروفون والصوت والفيديو والروابط المباشرة — **برمجة تشات جي بي تي**.
 
@@ -25,7 +25,7 @@
 - تُجمع دفعات نص التفريغ قبل تحديث المحرر، ويُحدّث عدد الكلمات من الجزء المتغير. تتحسن قراءة PCM بتقليل تخصيص المصفوفات، وتستمر الكتابة المرحلية أثناء تفريغ الملف حتى عندما تكون مؤقتات التبويب في الخلفية بطيئة.
 - عند فتح الحاشية أثناء تفريغ ملف، تنتظر دفعات الإدخال التالية إغلاق الأداة. يحرر الإلغاء قارئ الصوت ويحفظ النص المدرج والدفعات المنتظرة.
 
-الحفظ الأكبر لا يزيل حدود المحرر والجهاز: قد يبطؤ عرض مستند فردي من ملايين الحروف. في التجربة نجح حفظ مكتبة اصطناعية من 6,300,011 حرفًا، مع مستند نشط من 300,003 أحرف؛ استُخدم تحديث واحد للمحرر لإدراج 1,000 دفعة متتابعة. أما مستند فردي بنحو 6 ملايين حرف فقد أظهر بطئًا في العرض وإعادة الفتح؛ لا نعدّ سعة التخزين ضمانًا لسرعة تحرير أي حجم. تقسيم العمل إلى مستندات متوسطة مناسب للتسجيلات البالغة الطول.
+أصبح المحرر يعرض الجزء المرئي فقط، حتى داخل الفقرة الواحدة الطويلة، مع بقاء النص كاملاً للحفظ والبحث والنسخ والتصدير. اجتاز الاختبار مستند عربي فردي من 6,000,012 حرفًا: فتح وحفظ، وتحرير في الوسط والنهاية، وتراجع وإعادة، وحواشٍ، و1,000 دفعة تفريغ، وإعادة فتح وتنزيل JSON وTXT وWord. اختُبرت أيضًا نصوص لاتينية و6 ملايين حرف بلا مسافات و150 ألف فقرة مختلطة. تظل الذاكرة وسعة التخزين والتصدير مرتبطة بالجهاز؛ هذه نتائج محلية اصطناعية وليست ضمانًا لكل حجم أو هاتف.
 
 البيانات محلية في هذا المتصفح. النسخة الشاملة للمستندات لا تشمل الصوت؛ تُنزّل التسجيلات المهمة منفصلة، ويزيل مسح بيانات الموقع المحتوى المحلي.
 
@@ -66,6 +66,7 @@ npm test
 npm run test:engine
 npx playwright install chromium
 npm run test:browser
+npm run test:editor
 ```
 
 لا تؤثر اعتماديات npm في تشغيل الموقع؛ هي أدوات للتطوير والاختبار فقط. يتضمن اختبار الاعتمادية ميكروفونًا اصطناعيًا، واستعادة التسجيل بعد إعادة التحميل، وفشل تخزين الصوت والنص، والإلغاء، والحفظ المستمر، وحماية التسجيل النشط من الحذف عبر تبويب آخر. يشغّل GitHub Actions هذه الاختبارات مع اختبار الواجهة العالمية.
@@ -89,20 +90,23 @@ npm run test:global
 [https://t.me/K_S_A_SA](https://t.me/K_S_A_SA)
 شكرا لمبرمجي المحترف تشات جي بي تي
 
-المشروع مجاني الاستخدام ومفتوح المصدر للتطوير. [دليل المساهمة](CONTRIBUTING.md). شفرة مداد مرخصة GPL-3.0-only، مع إبقاء تراخيص المكونات المستقلة: TinyASR (Apache-2.0)، Mediabunny (MPL-2.0)، Silero VAD (MIT). راجع [LICENSE](LICENSE) و[إشعارات المكونات](vendor/NOTICE.txt) لتفاصيل المصدر والتراخيص.
+المشروع مجاني الاستخدام ومفتوح المصدر للتطوير. [دليل المساهمة](CONTRIBUTING.md). شفرة مداد مرخصة GPL-3.0-only، مع إبقاء تراخيص المكونات المستقلة: TinyASR (Apache-2.0)، Mediabunny (MPL-2.0)، Silero VAD (MIT)، CodeMirror ومكوناته (MIT). راجع [LICENSE](LICENSE) و[إشعارات المكونات](vendor/NOTICE.txt) لتفاصيل المصدر والتراخيص.
 
 ---
 
 ## English
 
-**Midad Global 1.2** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
+**Midad Global 1.3** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
 
 It offers Arabic and English UI, 94 recognition choices (languages, dialects and orthographic variants) across 37 pinned TinyASR model groups, on-demand model loading, microphone, local audio/video and direct HTTPS media URLs, automatic local document saving, footnotes, backups and Word/TXT/HTML/Markdown/JSON exports. There is no application-imposed file-size or duration cap; device and browser limits still apply.
 
 Deploy the ZIP contents at the root of a **new** GitHub Pages repository. The Arabic model and engine are included. Other models are downloaded from an immutable upstream revision, verified by size and SHA-256, and cached when storage permits. Audio and text are processed locally, not uploaded to a transcription service. Direct media URLs require compatible codecs and CORS; they are not webpage downloads or protected streams. Select the primary spoken language manually; automatic code-switching is not implemented. Recognition of real multilingual speech needs field testing.
 
-Version 1.2 adds transactional document storage in IndexedDB with independent document records, a retained pre-upgrade backup, revision checks, and recovery of old-tab changes as copies. Existing JSON backups remain compatible. Transcript updates are batched and word counts are incremental. Very large individual texts can still be slow to render; larger storage does not guarantee instant editing at every size. The local, incremental microphone recording journal remains available. Saved recordings, including committed parts of interrupted sessions, can be downloaded or explicitly deleted. Important audio must be downloaded separately: JSON document backups do not include recordings. A sudden crash can lose the uncommitted tail, and clearing site data removes local content. If storage or live recognition cannot keep up, dictation stops while retaining available audio. Text autosaving has a two-second maximum scheduling delay during continuous updates and reports storage failures explicitly.
+Version 1.2 adds transactional document storage in IndexedDB with independent document records, a retained pre-upgrade backup, revision checks, and recovery of old-tab changes as copies. Existing JSON backups remain compatible. Transcript updates are batched and word counts are incremental. Version 1.3 adds a self-hosted viewport editor that also omits off-screen sections inside extremely long wrapped paragraphs. A single 6,000,012-character Arabic paragraph passed editing, saving/reloading and full JSON/TXT/Word export tests. Whole documents remain in memory; device limits still apply. The local, incremental microphone recording journal remains available. Saved recordings, including committed parts of interrupted sessions, can be downloaded or explicitly deleted. Important audio must be downloaded separately: JSON document backups do not include recordings. A sudden crash can lose the uncommitted tail, and clearing site data removes local content. If storage or live recognition cannot keep up, dictation stops while retaining available audio. Text autosaving has a two-second maximum scheduling delay during continuous updates and reports storage failures explicitly.
 
 For feedback, suggestions or support, [contact the maintainer on Telegram](https://t.me/K_S_A_SA). Thanks to my professional programmer, ChatGPT.
 
 Source code: GPL-3.0-only. Third-party components retain their original licenses; see [vendor notices](vendor/NOTICE.txt). Contributions are welcome.
+
+
+للمطورين: `editor.js` يربط واجهة مداد بمحرر CodeMirror ذي العرض الجزئي. لإعادة بناء الحزمة المحلية: `npm ci` ثم `npm run build:editor`. الإصدارات مثبتة في القفل، والتراخيص والبصمات في [vendor/editor](vendor/editor/NOTICE.txt). لا يحتاج تشغيل الموقع npm أو CDN، ولا تتغير أسماء مخازن العربية أو العالمية.

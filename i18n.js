@@ -43,7 +43,7 @@
   "جارٍ التفريغ": "Transcribing",
   "عرض النص": "Show text",
   "إيقاف الإملاء": "Stop dictation",
-  "· مداد العالمي 1.2 · مشروع مفتوح المصدر ·": "· Midad Global 1.2 · Open source ·",
+  "· مداد العالمي 1.3 · مشروع مفتوح المصدر ·": "· Midad Global 1.3 · Open source ·",
   "مداد | محرر الإملاء والتفريغ": "Midad Global | Speech transcription editor",
   "مـ": "M",
   "مداد": "Midad",
