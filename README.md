@@ -1,4 +1,4 @@
-# مداد العالمي | Midad Global 1.0
+# مداد العالمي | Midad Global 1.1
 
 محرر حر ومجاني للإملاء وتفريغ الكلام من الميكروفون والصوت والفيديو والروابط المباشرة — **برمجة تشات جي بي تي**.
 
@@ -11,6 +11,18 @@
 - ثلاثة مصادر: الإملاء بالميكروفون، ملف صوت أو فيديو، ورابط HTTPS مباشر إلى وسائط.
 - لا سقف مبرمج لطول الملفات أو حجمها؛ قراءة تدريجية عند دعم الترميز، وحفظ النص أثناء الإنجاز. تبقى حدود ذاكرة الجهاز والمتصفح والاتصال قائمة.
 - وضع سريع ودقيق، الحفظ التلقائي المحلي، تعدد المستندات، سلة المحذوفات والاسترداد، ونسخة احتياطية JSON يمكن استيرادها دون استبدال المستندات الموجودة.
+- حفظ تسجيلات الميكروفون محليًا على دفعات، مع تنزيل التسجيلات واستعادة الأجزاء المحفوظة من الجلسات المنقطعة عبر «التسجيلات المحفوظة».
+- حفظ النص خلال ثانيتين تقريبًا حتى أثناء التحديث المستمر، وتنبيه واضح عند فشل الحفظ، وأزرار تسجيل ثابتة على شاشة الهاتف.
+
+## سلامة الحفظ والتسجيلات في 1.1
+
+يستخدم هذا الإصدار مفاتيح المستندات وتنسيق النسخ الاحتياطية السابقين؛ لا يرحّل مستندات الزملاء أو يستبدلها عند التحديث. تبقى النصوص والحواشي والمحذوفات في مساحة التخزين نفسها.
+
+تُكتب تسجيلات الميكروفون في قاعدة IndexedDB محلية كأجزاء صوت PCM16، عوض الاحتفاظ بالتسجيل كاملًا كعينات Float32 في الذاكرة. عند خطأ المحرك أو إلغاء الإنهاء يُحفظ الصوت الملتقط المتاح ويصبح قابلًا للتنزيل. وعند إعادة فتح الموقع تعرض «التسجيلات المحفوظة» الأجزاء التي اكتمل حفظها قبل الانقطاع. لا تُحذف التسجيلات تلقائيًا؛ احذف ما لا تحتاجه من القائمة بعد تنزيله.
+
+الحفظ على دفعات ليس ضمانًا ضد كل عطل: قد يضيع الجزء الأخير الذي لم يُكتب بعد عند انهيار المتصفح المفاجئ (عادة أقل من ثانية من العينات، وقد تزيد المدة إن تأخر التخزين). مسح بيانات الموقع أو حذفها بواسطة المتصفح يزيل التسجيلات والمستندات. **النسخة الشاملة JSON تشمل المستندات والمحذوفات، ولا تشمل الصوت؛ نزّل التسجيلات المهمة منفصلة.**
+
+إذا تعذر التخزين الدائم يبقى الصوت مؤقتًا في الجلسة مع تحذير. يتوقف الإملاء لحماية الموارد عند تراكم الصوت أو تعطل الكتابة، مع الاحتفاظ بالأجزاء المتاحة للتنزيل؛ يمكن إعادة تفريغ التسجيل كملف. لا يُرفع الصوت أو النص إلى خادم.
 
 ## الاستخدام والنشر
 
@@ -34,9 +46,24 @@
 ## الاختبارات
 
 ```sh
-node --test tests/*.test.cjs
-node tests/engine-smoke.cjs
+npm ci
+npm test
+npm run test:engine
+npx playwright install chromium
+npm run test:browser
 ```
+
+لا تؤثر اعتماديات npm في تشغيل الموقع؛ هي أدوات للتطوير والاختبار فقط. يتضمن اختبار الاعتمادية ميكروفونًا اصطناعيًا، واستعادة التسجيل بعد إعادة التحميل، وفشل تخزين الصوت والنص، والإلغاء، والحفظ المستمر، وحماية التسجيل النشط من الحذف عبر تبويب آخر. يشغّل GitHub Actions هذه الاختبارات مع اختبار الواجهة العالمية.
+
+لاختبار النماذج العالمية محليًا في PowerShell:
+
+```powershell
+$env:MIDAD_TEST_MODEL_DIR = Join-Path $env:TEMP 'midad-test-models'
+node tests/download-test-models.cjs
+npm run test:global
+```
+
+ينزّل ذلك نموذجي الإنجليزية/الروسية/الأوكرانية والفرنسية/الألمانية فقط من المراجعة المثبتة، ويتحقق من الحجم والبصمة قبل استعمالهما. عند توفر Chrome مثبت يمكن تحديد مساره بمتغير `MIDAD_BROWSER_PATH` بدل تنزيل متصفح Playwright.
 
 توجد اختبارات إضافية للفيديو والروابط والنماذج والمتصفح في `tests/`. راجع [خطة التجربة](TEST-PLAN.md). اختبار النماذج الاصطناعي يثبت تشغيل المحرك والخيارات لا دقة التفريغ اللغوية. لعمل اختبار نموذج معين بعد تنزيل ملفه المضغوط من المراجعة المثبتة: `node tests/global-engine-smoke.cjs fr-de.tzf /path/to/models`.
 
@@ -44,7 +71,7 @@ node tests/engine-smoke.cjs
 
 للتواصل للملاحظات أو الاقتراحات وسؤال الدعم :  
 يرجى مراسلتي عبر الرابط التالي:  
-[https://t.me/come_to_help?direct](https://t.me/come_to_help?direct)  
+[https://t.me/K_S_A_SA](https://t.me/K_S_A_SA)
 شكرا لمبرمجي المحترف تشات جي بي تي
 
 المشروع مجاني الاستخدام ومفتوح المصدر للتطوير. [دليل المساهمة](CONTRIBUTING.md). شفرة مداد مرخصة GPL-3.0-only، مع إبقاء تراخيص المكونات المستقلة: TinyASR (Apache-2.0)، Mediabunny (MPL-2.0)، Silero VAD (MIT). راجع [LICENSE](LICENSE) و[إشعارات المكونات](vendor/NOTICE.txt) لتفاصيل المصدر والتراخيص.
@@ -53,12 +80,14 @@ node tests/engine-smoke.cjs
 
 ## English
 
-**Midad Global 1.0** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
+**Midad Global 1.1** is a free, open-source browser-based speech transcription and writing editor, independently derived from [Midad Arabic 1.4](https://ensanbinadam.github.io/Midad/). Created with ChatGPT.
 
 It offers Arabic and English UI, 94 recognition choices (languages, dialects and orthographic variants) across 37 pinned TinyASR model groups, on-demand model loading, microphone, local audio/video and direct HTTPS media URLs, automatic local document saving, footnotes, backups and Word/TXT/HTML/Markdown/JSON exports. There is no application-imposed file-size or duration cap; device and browser limits still apply.
 
 Deploy the ZIP contents at the root of a **new** GitHub Pages repository. The Arabic model and engine are included. Other models are downloaded from an immutable upstream revision, verified by size and SHA-256, and cached when storage permits. Audio and text are processed locally, not uploaded to a transcription service. Direct media URLs require compatible codecs and CORS; they are not webpage downloads or protected streams. Select the primary spoken language manually; automatic code-switching is not implemented. Recognition of real multilingual speech needs field testing.
 
-For feedback, suggestions or support, [contact the maintainer on Telegram](https://t.me/come_to_help?direct). Thanks to my professional programmer, ChatGPT.
+Version 1.1 preserves existing document storage and adds a local, incremental microphone recording journal. Saved recordings, including committed parts of interrupted sessions, can be downloaded or explicitly deleted. Important audio must be downloaded separately: JSON document backups do not include recordings. A sudden crash can lose the uncommitted tail, and clearing site data removes local content. If storage or live recognition cannot keep up, dictation stops while retaining available audio. Text autosaving has a two-second maximum scheduling delay during continuous updates and reports storage failures explicitly.
+
+For feedback, suggestions or support, [contact the maintainer on Telegram](https://t.me/K_S_A_SA). Thanks to my professional programmer, ChatGPT.
 
 Source code: GPL-3.0-only. Third-party components retain their original licenses; see [vendor notices](vendor/NOTICE.txt). Contributions are welcome.

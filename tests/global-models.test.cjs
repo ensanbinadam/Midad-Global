@@ -16,7 +16,7 @@ test('bundled Arabic model matches global catalog, and separate origin storage k
 });
 test('global contact footer links exact Telegram address; Arabic original credit remains',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
- assert.ok(html.includes('https://t.me/come_to_help?direct'));
+ assert.equal((html.match(/href="https:\/\/t\.me\/K_S_A_SA"/g)||[]).length,2);
  assert.ok(html.includes('للتواصل للملاحظات أو الاقتراحات وسؤال الدعم :'));
  assert.ok(html.includes('شكرا لمبرمجي المحترف تشات جي بي تي'));
  assert.ok(html.includes('برمجة تشات جي بي تي'));

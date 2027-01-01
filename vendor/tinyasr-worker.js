@@ -166,6 +166,7 @@ onmessage = async ev => {
       if (m.finish) stop();
     } else if (m.type === "audio") {
       if (S) postMessage({ type: "events", ev: JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length)))) });
+      postMessage({ type: "audioDone", samples: m.x.length });
     } else if (m.type === "stop") {
       stop(); postMessage({ type: "stopped" });
     } else if (m.type === "fileBegin") {

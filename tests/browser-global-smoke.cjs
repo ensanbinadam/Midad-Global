@@ -21,7 +21,8 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   await page.goto('http://127.0.0.1:'+server.address().port);
   assert.equal(await page.locator('html').getAttribute('lang'),'en');assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
   assert.equal(await page.locator('#language option').count(),94);assert.equal(await page.locator('#language').inputValue(),'en');
-  assert.equal(await page.locator('.support-credit a').getAttribute('href'),'https://t.me/come_to_help?direct');
+  assert.equal(await page.locator('.support-credit a').getAttribute('href'),'https://t.me/K_S_A_SA');
+  assert.equal(await page.locator('.support-en a').getAttribute('href'),'https://t.me/K_S_A_SA');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
   await page.locator('#editor').fill('A global document.');await page.waitForFunction(()=>localStorage.getItem('midad.global.documents.v1')?.includes('A global document.'));
   assert.equal(await page.evaluate(()=>localStorage.getItem('midad.documents.v1')),'ARABIC-PROJECT-UNTOUCHED');

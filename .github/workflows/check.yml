@@ -10,5 +10,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/*.test.cjs
-      - run: node tests/engine-smoke.cjs
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:engine
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/midad-test-models
+          key: tinyasr-ded454fb883c967cbb970a866170ada4b7f85fc9
+      - run: node tests/download-test-models.cjs
+        env:
+          MIDAD_TEST_MODEL_DIR: ${{ runner.temp }}/midad-test-models
+      - run: npm run test:global
+        env:
+          MIDAD_TEST_MODEL_DIR: ${{ runner.temp }}/midad-test-models

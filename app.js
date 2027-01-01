@@ -4,11 +4,12 @@ const T=MidadI18n.t, $=id=>document.getElementById(id), editor=$('editor'), titl
 const STORE=MidadStorage.KEY, PREF='midad.global.prefs.v1';
 const unique=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const makeDoc=(name=T('مستند دون عنوان'))=>({id:unique(),title:name,text:'',notes:[]});
-let docs=[],trash=[],currentId,saveTimer,toastTimer,cursor={start:0,end:0},pendingNote=null,busy='idle',sourceType='mic';
-let expectedRaw=null,recoveryRaw=null,storageMode='normal',saveDirty=false;
+let docs=[],trash=[],currentId,saveTimer,saveDeadlineTimer,toastTimer,cursor={start:0,end:0},pendingNote=null,busy='idle',sourceType='mic';
+let expectedRaw=null,recoveryRaw=null,storageMode='normal',saveDirty=false,saveProblem=false;
 const state=()=>({version:2,docs,currentId,trash});
 function adopt(s){docs=s.docs;trash=s.trash;currentId=s.currentId}
 function storageAlert(mode,detail=''){
+ clearTimeout(saveTimer);clearTimeout(saveDeadlineTimer);saveTimer=saveDeadlineTimer=null;
  storageMode=mode;$('storageWarning').hidden=false;
  $('recoveryMessage').textContent=mode==='conflict'?T('تغيرت المستندات في تبويب آخر؛ أوقفنا الحفظ لمنع ضياع العمل. نزّل نسخة من عملك ثم أعد تحميل الصفحة.'):mode==='unavailable'?T('التخزين المحلي غير متاح. يمكنك متابعة التحرير وتنزيل نسخة احتياطية، لكن الحفظ التلقائي غير مضمون.'):detail||T('تعذر قراءة البيانات الأصلية. منعنا الكتابة فوقها. نزّل الأصل أو اعتمد النسخة المستعادة بعد حفظه.');
  $('downloadRaw').hidden=recoveryRaw===null;$('acceptRecovery').hidden=mode!=='recovery';
@@ -25,14 +26,27 @@ function load(){
 }
 const doc=()=>docs.find(d=>d.id===currentId);
 function save(){
- clearTimeout(saveTimer);saveTimer=null;
+ clearTimeout(saveTimer);clearTimeout(saveDeadlineTimer);saveTimer=saveDeadlineTimer=null;
  if(storageMode!=='normal'){saveDirty=true;return false;}
  let result;try{result=MidadStorage.commit(localStorage,state(),expectedRaw)}catch(error){result={ok:false,error:String(error)}}
- if(result.ok){expectedRaw=result.raw;saveDirty=false;$('saveState').textContent=result.warning?T('✓ محفوظ — تعذر تحديث النسخة السابقة'):T('✓ محفوظ محلياً');return true}
- if(result.conflict)storageAlert('conflict');else $('saveState').textContent=T('⚠ تعذر الحفظ — نزّل نسخة');
+ if(result.ok){expectedRaw=result.raw;saveDirty=false;if(saveProblem){saveProblem=false;$('storageWarning').hidden=true}$('saveState').textContent=result.warning?T('✓ محفوظ — تعذر تحديث النسخة السابقة'):T('✓ محفوظ محلياً');return true}
+ if(result.conflict)storageAlert('conflict');else {
+  saveProblem=true;$('storageWarning').hidden=false;
+  $('recoveryMessage').textContent=T('تعذر حفظ أحدث التغييرات. النص موجود في هذه الجلسة فقط؛ نزّل نسخة شاملة قبل مغادرة الصفحة أو مسح بيانات المتصفح.');
+  $('downloadRaw').hidden=true;$('acceptRecovery').hidden=true;$('saveState').textContent=T('⚠ تعذر الحفظ — نزّل نسخة');
+ }
  saveDirty=true;return false;
 }
-function queueSave(){saveDirty=true;clearTimeout(saveTimer);if(storageMode==='normal'){$('saveState').textContent=T('جارٍ الحفظ…');saveTimer=setTimeout(save,350)}}
+function queueSave(){
+ saveDirty=true;clearTimeout(saveTimer);
+ if(storageMode==='normal'){
+  if(!saveProblem)$('saveState').textContent=T('جارٍ الحفظ…');
+  saveTimer=setTimeout(save,350);
+  // Continuous dictation must not postpone persistence indefinitely.
+  if(!saveDeadlineTimer)saveDeadlineTimer=setTimeout(save,2000);
+ }
+}
+function savedStatus(ok){return ok?T('حُفظ النص محليًا.'):T('النص موجود في الجلسة فقط؛ تعذر الحفظ. نزّل نسخة شاملة.');}
 function applyTheme(){document.documentElement.dataset.theme=$('theme').value}
 function prefs(){try{localStorage.setItem(PREF,JSON.stringify({lang:$('language').value,font:$('fontSize').value,beam:$('quality').value,theme:$('theme').value}))}catch{}}
 $('downloadRaw').onclick=()=>saveFile(recoveryRaw??'','midad-recovery-original.txt','text/plain;charset=utf-8');
@@ -76,7 +90,8 @@ $('trashBtn').onclick=()=>{renderTrash();$('trashDialog').showModal()};
 $('backupAll').onclick=()=>{saveFile(MidadStorage.backup(state()),'midad-backup-'+new Date().toISOString().slice(0,10)+'.json','application/json');toast(T('تم طلب تنزيل النسخة الشاملة'))};
 
 for(const id of ['fontSize','quality','theme'])$(id).onchange=()=>{editor.style.fontSize=$('fontSize').value+'px';applyTheme();prefs()};
-window.addEventListener('pagehide',()=>{if(saveDirty)save();if(mic)closeMic()});
+window.addEventListener('beforeunload',e=>{if(saveDirty||mic||busy==='finishing'||temporaryAudio){e.preventDefault();e.returnValue=''}});
+window.addEventListener('pagehide',()=>{if(saveDirty)save();recordingSession?.checkpoint();if(mic)closeMic()});
 $('saveNow').onclick=()=>toast(save()?T('تم الحفظ محلياً'):T('تعذر الحفظ؛ نزّل نسخة احتياطية'));
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3400)}
 function insert(s,{focus=true,space=false}={}){
@@ -184,19 +199,24 @@ document.querySelectorAll('.close-dialog').forEach(b=>b.onclick=()=>b.closest('d
 // TinyASR: load upstream WebAssembly and model assets; no audio leaves this page.
 const UP='vendor/tinyasr/', CACHE='midad-global-tinyasr-'+MidadAssetManifest.revision;
 let worker=null,engineLoaded=false,loadedModelFile=null,loadPromise=null,waiter=null,generation=0,abortFetch=null, mic=null,tick=0,startedAt=0,selectedFile=null,mediaUrl=null, recorderBlob=null;
-let committed=[],openWords=[],tailWords=[],recordingChunks=[],live=null,phase='idle',pendingAudio=[],actions=[],stopRequested=false,micPausedForNote=false,micHadText=false,flushSeq=0,drainId=0,drainTimer=0,stopFlushId=0,stopFlushTimer=0,captureStopPromise=null,captureStopResolve=null;
+let committed=[],openWords=[],tailWords=[],live=null,phase='idle',pendingAudio=[],actions=[],stopRequested=false,micPausedForNote=false,micHadText=false,flushSeq=0,drainId=0,drainTimer=0,stopFlushId=0,stopFlushTimer=0,captureStopPromise=null,captureStopResolve=null;
+let recordingSession=null,captureFinalizePromise=null,captureOutcome='complete',endingPromise=null,flowEnding=false,micQueuedSamples=0,temporaryAudio=false,currentRecordingId=null;
+const MIC_MAX_QUEUED_SAMPLES=80000;
 let fileAt=0,fileBatches=[],fileManualRunning=false,fileDone=false,fileHadText=false,fileAbort=null,fileLastSave=0,verifiedLink=null;
 function status(s,kind=''){$('status').textContent=s;$('status').className='status'+(kind?' '+kind:'')}
 function progress(n){$('progress').hidden=n===null;if(n!==null)$('progress').value=Math.min(100,Math.max(0,n))}
 function setBusy(b){
  busy=b;const isIdle=b==='idle',isMic=b==='recording',canTools=isIdle||isMic||b==='file';
+ document.documentElement.dataset.busy=b;
+ $('mobileStop').hidden=!isMic;$('mobileStatus').textContent=isMic?T('الإملاء جارٍ'):b==='finishing'?T('جارٍ إنهاء التسجيل'):T('جارٍ التفريغ');
+ $('mobileControls').hidden=!(isMic||b==='file'||b==='finishing');
  $('micTab').disabled=!isIdle;$('fileTab').disabled=!isIdle;$('linkTab').disabled=!isIdle;$('interfaceLanguage').disabled=!isIdle;$('language').disabled=!isIdle;$('quality').disabled=!isIdle;$('prepareModel').disabled=!isIdle;
  $('micTestBtn').disabled=!isIdle;$('micBtn').disabled=!isIdle&&!isMic;$('micBtn').classList.toggle('danger',isMic);$('micCircle').classList.toggle('recording',isMic);
  $('micBtn').textContent=isMic?T('■ إيقاف الإملاء'):T('● بدء الإملاء');
  $('fileInput').disabled=!isIdle;$('fileReader').disabled=!isIdle;$('transcribeBtn').disabled=!isIdle||!selectedFile;
  $('linkInput').disabled=!isIdle;$('checkLink').disabled=!isIdle||!$('linkInput').value.trim();$('linkTranscribeBtn').disabled=!isIdle||!verifiedLink;
  $('cancelBtn').hidden=isIdle||isMic;
- for(const id of ['newBtn','docSelect','deleteDoc','duplicateDoc','trashBtn','importAll','quickDocx','exportBtn','searchBtn','findNext','replaceAll','cleanBtn','printBtn'])$(id).disabled=!isIdle;
+ for(const id of ['newBtn','docSelect','deleteDoc','duplicateDoc','trashBtn','recordingsBtn','importAll','quickDocx','exportBtn','searchBtn','findNext','replaceAll','cleanBtn','printBtn'])$(id).disabled=!isIdle;
  for(const id of ['addFootnote','addFootnote2','deleteWord','lineBtn','paraBtn','heading1Btn','heading2Btn'])$(id).disabled=!canTools;
  document.querySelectorAll('[data-insert]').forEach(b=>b.disabled=!canTools);
  document.querySelectorAll('[data-note-delete]').forEach(b=>b.disabled=!isIdle);
@@ -251,7 +271,7 @@ function ensureEngine(){
   if(!wasm||!WebAssembly.validate(wasm))wasm=await fetchAsset('web/tinyasr.wasm',{signal});
   const [vad,para]=await Promise.all([fetchAsset('models/silero_vad.onnx.gz',{signal}).then(gunzip),fetchAsset('models/tinypar.tpar.gz',{signal}).then(gunzip)]);
   if(g!==generation)throw Error(T('أُلغيت العملية'));
-  worker=new Worker('vendor/tinyasr-worker.js?v=1.2');worker.onmessage=handleWorker;worker.onerror=e=>{e.preventDefault();fail(Error(e.message||T('تعذر تشغيل محرك التعرف')))};
+  worker=new Worker('vendor/tinyasr-worker.js?v=global1.1');worker.onmessage=handleWorker;worker.onerror=e=>{e.preventDefault();fail(Error(e.message||T('تعذر تشغيل محرك التعرف')))};
   const transfers=[wasm,vad];if(para)transfers.push(para);await request({type:'init',wasm,vad,para,threads:1},'ready',transfers);
   const report=got=>{progress(100*got/m.bytes);status(T('تحميل نموذج ')+MidadModels.label($('language').value,MidadI18n.locale)+'… '+(got/1e6).toFixed(1)+' / '+(m.bytes/1e6).toFixed(1)+T(' م.ب'))};
   const compressed=m.file==='ar.tzf'?await fetchAsset('models/ar.tzf.gz',{show:true,signal}):await fetchBinary('models/'+m.file+'.gz',{signal,report,remote:m});
@@ -275,11 +295,24 @@ function renderLive(){
 }
 function finishCapture(){
  clearTimeout(stopFlushTimer);stopFlushId=0;closeMic();
- if(recordingChunks.length){recorderBlob=wav(recordingChunks);setAudio(recorderBlob);recordingChunks=[]}
- if(captureStopResolve){const resolve=captureStopResolve;captureStopResolve=null;resolve()}
+ if(captureFinalizePromise)return captureFinalizePromise;
+ const recording=recordingSession;recordingSession=null;
+ captureFinalizePromise=(async()=>{
+  try{
+   if(recording){
+    const blob=await recording.finish(captureOutcome);
+    if(recording.samples){recorderBlob=blob;currentRecordingId=recording.meta.id;setAudio(blob)}
+    if(!recording.persistent)recordingWarning(T('التسجيل متاح للتنزيل في هذه الجلسة فقط. نزّله قبل مغادرة الصفحة.'));
+    await refreshRecordings();
+   }
+  }catch(error){recordingWarning(T('تعذر تجهيز معاينة التسجيل. افتح التسجيلات المحفوظة لمحاولة تنزيل الأجزاء المتاحة.'));console.error(error)}
+  finally{if(captureStopResolve){const resolve=captureStopResolve;captureStopResolve=null;resolve()}}
+ })();
+ return captureFinalizePromise;
 }
-function stopCaptureWithFlush(){
- if(!mic?.node){finishCapture();return Promise.resolve()}
+function stopCaptureWithFlush(outcome='complete'){
+ captureOutcome=outcome;
+ if(!mic?.node)return finishCapture();
  if(captureStopPromise)return captureStopPromise;
  captureStopPromise=new Promise(resolve=>{captureStopResolve=resolve;stopFlushId=++flushSeq;mic.node.port.postMessage({type:'flush',id:stopFlushId});stopFlushTimer=setTimeout(finishCapture,350)});
  return captureStopPromise
@@ -301,13 +334,19 @@ function onMicFrame(e,g){
  const x=e.data;
  if(x?.type==='flushed'){if(x.id===drainId)endDrain(x.id);if(x.id===stopFlushId)finishCapture();return}
  if(!(x instanceof Float32Array)||micPausedForNote)return;
- recordingChunks.push(x.slice());
- if(phase==='stream'||phase==='draining')worker.postMessage({type:'audio',x},[x.buffer]);else pendingAudio.push(x)
+ if(!recordingSession)return;
+ recordingSession.append(x);
+ if(recordingSession.pendingBytes>512*1024||recordingSession.memoryBytes>8*1024*1024){fail(Error(T('أوقفنا الإملاء لحماية التسجيل لأن تخزين الصوت لا يواكب الالتقاط. نزّل التسجيل المتاح.')));return}
+ if(flowEnding)return;
+ const pendingSamples=pendingAudio.reduce((sum,frame)=>sum+frame.length,0);
+ if(micQueuedSamples+pendingSamples+x.length>MIC_MAX_QUEUED_SAMPLES){fail(Error(T('أوقفنا الإملاء لأن الجهاز لا يواكب التعرف المباشر. يمكنك تنزيل الصوت وإعادة تفريغه كملف.')));return}
+ if(phase==='stream'||phase==='draining')sendMicAudio(x);else pendingAudio.push(x)
 }
+function sendMicAudio(x){micQueuedSamples+=x.length;worker.postMessage({type:'audio',x},[x.buffer])}
 function finishMicRun(){
  live=null;phase='idle';pendingAudio=[];actions=[];stopRequested=false;captureStopPromise=null;micPausedForNote=false;
- progress(null);setBusy('idle');save();$('micHint').textContent=T('تم إيقاف التسجيل');
- status(micHadText?T('تم الإملاء وحفظ النص في المحرر.'):T('لم يُكتشف كلام واضح. تأكد من الميكروفون.'),micHadText?'success':'')
+ progress(null);setBusy('idle');const ok=save();$('micHint').textContent=T('تم إيقاف التسجيل');
+ status((micHadText?T('اكتمل الإملاء.'):T('لم يُكتشف كلام واضح. تأكد من الميكروفون.'))+' '+savedStatus(ok),ok&&micHadText?'success':!ok?'error':'')
 }
 async function finishMicSegment(){
  if(phase!=='flushing')return;
@@ -315,12 +354,12 @@ async function finishMicSegment(){
  const g=generation;
  try{
   while(actions.length){const action=actions.shift();await action();if(g!==generation)return}
-  if(stopRequested&&captureStopPromise)await captureStopPromise;
+   if(stopRequested)await (captureFinalizePromise||captureStopPromise||Promise.resolve());
   if(g!==generation)return;
   const frames=pendingAudio;pendingAudio=[];
   if(stopRequested&&!frames.length){finishMicRun();return}
   beginSegment(cursor.end);
-  for(const x of frames)worker.postMessage({type:'audio',x},[x.buffer]);
+   for(const x of frames)sendMicAudio(x);
   if(stopRequested){phase='flushing';worker.postMessage({type:'stop'})}
   else status(T('استُؤنف الإملاء. تحدث الآن…'),'success')
  }catch(err){if(g===generation)fail(err)}
@@ -333,8 +372,8 @@ function appendFileBatch(list){
 function finishFile(){
  if(fileManualRunning)return;
  for(const list of fileBatches.splice(0))appendFileBatch(list);
- setCaret(fileAt);progress(null);setBusy('idle');save();
- status(fileHadText?T('اكتمل التفريغ وأُدرج النص مباشرةً في المستند.'):T('اكتمل التفريغ، ولم يُكتشف كلام واضح.'),'success')
+ setCaret(fileAt);progress(null);setBusy('idle');const ok=save();
+ status((fileHadText?T('اكتمل التفريغ وأُدرج النص مباشرةً في المستند.'):T('اكتمل التفريغ، ولم يُكتشف كلام واضح.'))+' '+savedStatus(ok),ok?'success':'error')
 }
 async function runFileActions(){
  if(fileManualRunning)return;
@@ -352,6 +391,8 @@ function manualAction(action){
 }
 function handleWorker(e){
  const m=e.data;
+ if(flowEnding)return;
+ if(m.type==='audioDone'){micQueuedSamples=Math.max(0,micQueuedSamples-(m.samples||0));return}
  if(m.type==='error'){const msg=String(m.text||T('خطأ غير معروف')).split('\n')[0];if(waiter){const p=waiter;waiter=null;clearTimeout(p.timer);p.reject(Error(msg))}else fail(Error(msg));return}
  if(waiter&&m.type===waiter.expected){const p=waiter;waiter=null;clearTimeout(p.timer);p.resolve(m);return}
  if(m.type==='events'){
@@ -371,7 +412,7 @@ function handleWorker(e){
 }
 function resetFlow(){
  fileAbort?.abort();fileAbort=null;
- clearTimeout(drainTimer);clearTimeout(stopFlushTimer);live=null;phase='idle';actions=[];pendingAudio=[];recordingChunks=[];fileBatches=[];fileManualRunning=false;fileDone=false;stopRequested=false;micPausedForNote=false;captureStopPromise=null;
+ clearTimeout(drainTimer);clearTimeout(stopFlushTimer);live=null;phase='idle';actions=[];pendingAudio=[];fileBatches=[];fileManualRunning=false;fileDone=false;stopRequested=false;micPausedForNote=false;captureStopPromise=null;captureFinalizePromise=null;captureOutcome='complete';micQueuedSamples=0;
  if(captureStopResolve){captureStopResolve();captureStopResolve=null}
 }
 function embedded(){try{return window.self!==window.top}catch{return true}}
@@ -405,7 +446,21 @@ $('micTestBtn').onclick=async()=>{
  catch(err){if(g===generation)await micError(err)}
  finally{if(g===generation)setBusy('idle')}
 };
-function fail(err){closeMic();resetEngine(err?.message);resetFlow();clearInterval(tick);setBusy('idle');progress(null);save();status(T('تعذر إكمال العملية، وحُفظ النص الظاهر: ')+(err?.message||err),'error');$('micHint').textContent=T('ضع المؤشر في المحرر ثم ابدأ الإملاء.')}
+function endRun(err,cancelled=false){
+ if(endingPromise)return endingPromise;
+ flowEnding=true;fileAbort?.abort();worker?.terminate?.();setBusy('finishing');
+ endingPromise=(async()=>{
+  await stopCaptureWithFlush('interrupted');
+  for(const list of fileBatches.splice(0))appendFileBatch(list);
+  resetEngine(err?.message||T('أُلغيت العملية'));resetFlow();
+  if($('noteDialog').open)$('noteDialog').close();
+  clearInterval(tick);setBusy('idle');progress(null);const ok=save();
+  const message=cancelled?T('أُلغيت العملية.'):T('تعذر إكمال العملية: ')+(err?.message||err);
+  status(message+' '+savedStatus(ok),cancelled&&ok?'':'error');$('micHint').textContent=T('ضع المؤشر في المحرر ثم ابدأ الإملاء.');
+ })().finally(()=>{flowEnding=false;endingPromise=null});
+ return endingPromise;
+}
+function fail(err){return endRun(err)}
 let audioSourceBlob=null;
 function setAudio(b){
  const video=MidadFileAudio.isVideoFile(b);
@@ -428,7 +483,6 @@ for(const id of ['audio','videoPreview'])$(id).addEventListener('error',()=>{
 $('downloadAudio').onclick=()=>{if(audioSourceBlob)saveFile(audioSourceBlob,audioSourceBlob.name||'midad-recording.wav',audioSourceBlob.type||'application/octet-stream')};
 function closeMic(){if(!mic)return;const m=mic;mic=null;try{m.node?.disconnect();m.stream?.getTracks().forEach(t=>t.stop());m.ctx?.close().catch(()=>{})}catch{}clearInterval(tick)}
 function updateTime(){const seconds=Math.floor((Date.now()-startedAt)/1000);$('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
-function wav(chunks){const size=chunks.reduce((a,b)=>a+b.length,0),dv=new DataView(new ArrayBuffer(44+size*2));const write=(o,s)=>[...s].forEach((c,i)=>dv.setUint8(o+i,c.charCodeAt(0)));write(0,'RIFF');dv.setUint32(4,36+2*size,true);write(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);write(36,'data');dv.setUint32(40,size*2,true);let o=44;for(const c of chunks)for(const x of c){dv.setInt16(o,Math.round(Math.max(-1,Math.min(1,x))*32767),true);o+=2}return new Blob([dv],{type:'audio/wav'})}
 async function startMic(){
  if(busy!=='idle'||!micPreflight())return;
  const at=cursor.end;resetFlow();micHadText=false;setBusy('loading');const g=generation;
@@ -445,7 +499,11 @@ async function startMic(){
   await ctx.audioWorklet.addModule('mic-worklet.js?v=2');if(g!==generation)return;
   const src=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,'midad-mic',{numberOfInputs:1,numberOfOutputs:0});mic.node=node;
   node.port.onmessage=e=>onMicFrame(e,g);
-  await ctx.resume();if(g!==generation)return;
+   await ctx.resume();if(g!==generation)return;
+   const recording=await MidadRecordings.start({title:doc().title,docId:currentId,language:$('language').value},{onError:()=>{if(recordingSession===recording&&!flowEnding)fail(Error(T('تعذر الاستمرار في حفظ الصوت محليًا. احتفظنا بالأجزاء المتاحة؛ نزّل التسجيل.')))}});
+   if(g!==generation||flowEnding){await recording.finish('interrupted');return}
+   recordingSession=recording;recorderBlob=null;currentRecordingId=null;setAudio(null);$('recordingWarning').hidden=true;
+   if(!recording.persistent)recordingWarning(T('حفظ التسجيلات الدائم غير متاح. سيبقى الصوت مؤقتًا في الذاكرة؛ نزّله قبل مغادرة الصفحة.'));
   setCaret(at);beginSegment(at);setBusy('recording');stream.getAudioTracks().forEach(t=>t.enabled=true);src.connect(node);
   startedAt=Date.now();updateTime();tick=setInterval(updateTime,1000);status(T('أستمع إليك الآن… النص يظهر مباشرةً في المحرر.'));$('micHint').textContent=T('الإملاء جارٍ — استخدم أدوات المحرر');
  }catch(err){if(g===generation)fail(err)}
@@ -456,6 +514,8 @@ function stopMic(){
  if(phase==='stream')requestDrain();else if(phase!=='draining')stopCaptureWithFlush()
 }
 $('micBtn').onclick=()=>busy==='recording'?stopMic():startMic();
+$('mobileStop').onclick=stopMic;
+$('mobileEditor').onclick=()=>editor.scrollIntoView({behavior:'smooth',block:'center'});
 function chooseFile(f){if(!f||busy!=='idle')return;selectedFile=f;$('fileName').hidden=false;$('fileName').textContent=f.name+' · '+(f.size/1e6).toFixed(1)+T(' م.ب');$('transcribeBtn').disabled=false;setAudio(f);status(MidadFileAudio.isVideoFile(f)?T('تم اختيار الفيديو. سيُستخرج مساره الصوتي محليًا؛ اختر اللغة واضغط بدء التفريغ.'):T('اختر اللغة واضغط بدء التفريغ.'))}
 $('dropZone').onclick=()=>{if(busy==='idle')$('fileInput').click()};
 $('dropZone').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('dropZone').click()}};
@@ -516,7 +576,7 @@ async function transcribeMedia(source,remote){
  }catch(err){if(g===generation)fail(err)}
  finally{if(fileAbort===ctrl)fileAbort=null}
 }
-$('cancelBtn').onclick=()=>{if(busy==='checking'){fileAbort?.abort();fileAbort=null;clearLinkVerification();setBusy('idle');progress(null);status(T('أُلغي التحقق من الرابط.'));return}closeMic();resetEngine(T('أُلغيت العملية'));resetFlow();setBusy('idle');progress(null);save();status(T('أُلغيت العملية، وحُفظ النص الذي تم إدراجه في المحرر.'));$('micHint').textContent=T('ضع المؤشر في المحرر ثم ابدأ الإملاء.')};
+$('cancelBtn').onclick=()=>{if(busy==='checking'){fileAbort?.abort();fileAbort=null;clearLinkVerification();setBusy('idle');progress(null);status(T('أُلغي التحقق من الرابط.'));return}return endRun(null,true)};
 $('prepareModel').onclick=async()=>{if(busy!=='idle')return;if(engineLoaded&&loadedModelFile===selectedModel().file){toast(T('المحرك جاهز بالفعل'));return}setBusy('loading');const g=generation;try{await ensureEngine();if(g===generation){setBusy('idle');toast(T('تم تجهيز المحرك والتحقق من الملفات'))}}catch(err){if(g===generation)fail(err)}};
 function populateLanguages(){
  const select=$('language');select.replaceChildren();
@@ -538,5 +598,35 @@ function modelInfo(){
 }
 $('language').onchange=()=>{if(busy!=='idle')return;const m=selectedModel();if(loadedModelFile&&loadedModelFile!==m.file)resetEngine();modelInfo();prefs();status(T('تم اختيار اللغة. يمكنك تجهيز النموذج أو بدء التفريغ.'))};
 $('interfaceLanguage').onchange=()=>{if(busy!=='idle')return;if(saveDirty&&!save()){toast(T('تعذر حفظ المستند؛ نزّل نسخة احتياطية أولًا.'));$('interfaceLanguage').value=MidadI18n.locale;return}MidadI18n.setLocale($('interfaceLanguage').value);location.reload()};
-populateLanguages();load();modelInfo();setBusy('idle');
+function recordingWarning(message){$('recordingWarning').hidden=false;$('recordingWarning').textContent=message}
+async function refreshRecordings(){
+ try{const recordings=await MidadRecordings.list();temporaryAudio=recordings.some(recording=>!recording.persistent);$('recordingsBtn').textContent=T('التسجيلات المحفوظة')+' ('+recordings.length+')';$('recordingRecovery').hidden=!recordings.length}
+ catch{$('recordingsBtn').textContent=T('التسجيلات المحفوظة')}
+}
+async function renderRecordings(){
+ const list=$('recordingsList');list.replaceChildren();
+ try{
+  const recordings=await MidadRecordings.list();
+  if(!recordings.length){list.textContent=T('لا توجد تسجيلات محفوظة.');return}
+  for(const recording of recordings){
+   const row=document.createElement('div');row.className='trash-row recording-row';
+   const label=document.createElement('div'),name=document.createElement('strong'),details=document.createElement('small');
+   name.textContent=recording.title||T('مستند دون عنوان');name.dir='auto';
+   details.textContent=new Date(recording.createdAt).toLocaleString(MidadI18n.locale)+' · '+formatDuration(recording.samples/16000)+(recording.persistent?'':T(' · مؤقت في هذه الجلسة'))+(recording.active?T(' · جارٍ التسجيل'): '');
+   label.append(name,details);
+   const download=document.createElement('button');download.className='secondary';download.textContent=T('تنزيل الصوت');
+   download.dataset.recordingDownload='1';
+   download.onclick=async()=>{download.disabled=true;try{const blob=await MidadRecordings.blob(recording.id);const filename=(recording.title||'midad-recording').replace(/[\\/:*?"<>|]/g,'-').slice(0,80);saveFile(blob,filename+'-'+new Date(recording.createdAt).toISOString().replace(/[:.]/g,'-')+'.wav','audio/wav')}catch{toast(T('تعذر قراءة التسجيل. لم نحذف الأجزاء المحفوظة.'))}finally{download.disabled=false}};
+   const remove=document.createElement('button');remove.className='quiet';remove.textContent=T('حذف نهائي');
+   remove.disabled=recording.active;
+   remove.onclick=async()=>{if(!confirm(T('حذف هذا التسجيل نهائيًا من هذا المتصفح؟ نزّل نسخة منه أولًا.')))return;try{await MidadRecordings.remove(recording.id);if(currentRecordingId===recording.id){recorderBlob=null;currentRecordingId=null;if(sourceType==='mic')setAudio(null)}await renderRecordings();await refreshRecordings()}catch{toast(T('تعذر حذف التسجيل. أعد المحاولة.'))}};
+   const transcribe=document.createElement('button');transcribe.className='secondary';transcribe.textContent=T('فتح للتفريغ');transcribe.disabled=recording.active;
+   transcribe.onclick=async()=>{transcribe.disabled=true;try{const blob=await MidadRecordings.blob(recording.id);if(busy!=='idle')return;switchTab('file');chooseFile(new File([blob],(recording.title||'midad-recording')+'.wav',{type:'audio/wav'}));$('recordingsDialog').close()}catch{toast(T('تعذر قراءة التسجيل. لم نحذف الأجزاء المحفوظة.'))}finally{transcribe.disabled=false}};
+   row.append(label,download,transcribe,remove);list.append(row);
+  }
+ }catch{list.textContent=T('تعذر فتح التسجيلات المحفوظة في هذا المتصفح.')}
+}
+$('recordingsBtn').onclick=async()=>{$('recordingsDialog').showModal();await renderRecordings()};
+$('openRecordings').onclick=()=>$('recordingsBtn').click();
+populateLanguages();load();modelInfo();setBusy('idle');refreshRecordings();
 if(policyBlocksMic()||!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)micPreflight();

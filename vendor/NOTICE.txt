@@ -17,6 +17,8 @@ Midad's own source remains GPL-3.0-only, with the separate upstream licenses ret
 
 Midad 1.2 worker adaptation also supports acknowledged fileBegin/fileChunk/fileEnd
 messages for continuous bounded PCM transfer, retaining upstream file recognition.
+Midad Global 1.1 also acknowledges live PCM frames so the client can bound its
+recognition backlog and stop capture safely on a device that cannot keep up.
 Mediabunny 1.66.8 (MPL-2.0): see mediabunny/NOTICE.txt and included source archive.
 
 Midad Global 1.0 loads additional recognition models on demand from the same

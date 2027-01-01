@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),crypto=require('node:crypto');
 const source=path.join(__dirname,'..');
-const scripts=['i18n.js','model-catalog.js','storage.js','asset-manifest.js','live-edit.js','docx-export.js','file-audio.js','app.js'];
+const scripts=['i18n.js','model-catalog.js','storage.js','recordings.js','asset-manifest.js','live-edit.js','docx-export.js','file-audio.js','app.js'];
 function harness(initial = {}, corruptAsset=false) {
  const storage=new Map(Object.entries(initial));const els=new Map(),events=new Map();let ids=0;
  function E(id=''){
@@ -30,6 +30,64 @@ function harness(initial = {}, corruptAsset=false) {
  return {context,els,storage,events,run:code=>vm.runInContext(code,context)};
 }
 const starting=JSON.stringify({docs:[{id:'1',title:'أ',text:'متن',notes:[]},{id:'2',title:'ب',text:'نص',notes:[]}],currentId:'1'});
+
+test('continuous edits are persisted within two seconds without waiting for a typing pause',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const h=harness({'midad.global.documents.v1':starting});
+ for(let i=0;i<25;i++){h.run(`editor.value='تحديث ${i}';changed()`);t.mock.timers.tick(100)}
+ const stored=JSON.parse(h.storage.get('midad.global.documents.v1')).docs[0].text;
+ assert.notEqual(stored,'متن');assert.match(stored,/تحديث 19/);
+ h.run('save()');
+});
+
+test('engine failure and cancellation never claim successful text saving after quota failure',async()=>{
+ for(const command of ["fail(new Error('engine'))","$('cancelBtn').onclick()"]){
+  const h=harness({'midad.global.documents.v1':starting});
+  h.context.localStorage.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+  h.run("editor.value='نص لم يحفظ';changed()");await h.run(command);
+  assert.match(h.els.get('status').textContent,/تعذر الحفظ/);
+  assert.doesNotMatch(h.els.get('status').textContent,/حُفظ النص/);
+  assert.equal(h.els.get('storageWarning').hidden,false);
+  assert.equal(JSON.parse(h.storage.get('midad.global.documents.v1')).docs[0].text,'متن');
+ }
+});
+
+test('a microphone engine failure flushes and preserves all captured samples',async()=>{
+ const h=harness({'midad.global.documents.v1':starting});
+ await h.run(`(async()=>{
+  recordingSession=await MidadRecordings.start({title:'تسجيل'});
+  worker={postMessage(){},terminate(){}};setBusy('recording');phase='stream';
+  mic={stream:{getTracks:()=>[{stop(){}}]},ctx:{close:()=>Promise.resolve()},node:{disconnect(){},port:{postMessage(m){Promise.resolve().then(()=>{
+   onMicFrame({data:new Float32Array(123)},generation);
+   onMicFrame({data:{type:'flushed',id:m.id}},generation);
+  })}}}};
+  onMicFrame({data:new Float32Array(16000)},generation);
+  await fail(new Error('engine'));
+ })()`);
+ assert.equal(h.run('recorderBlob.size'),44+(16000+123)*2);
+ assert.equal(h.els.get('audioWrap').hidden,false);assert.equal(h.run('busy'),'idle');
+ assert.equal(h.run('recordingSession'),null);
+ const recordings=await h.run('MidadRecordings.list()');assert.equal(recordings[0].outcome,'interrupted');
+});
+
+test('cancelling a file while a manual action is open preserves queued recognized words',async()=>{
+ const h=harness({'midad.global.documents.v1':starting});
+ await h.run("fileAt=editor.value.length;fileBatches=[[{text:'كلام منجز'}]];setBusy('file');endRun(null,true)");
+ assert.match(h.els.get('editor').value,/كلام منجز/);
+ assert.match(JSON.parse(h.storage.get('midad.global.documents.v1')).docs[0].text,/كلام منجز/);
+});
+
+test('a stalled recognition worker stops safely without losing the unprocessed microphone audio',async()=>{
+ const h=harness({'midad.global.documents.v1':starting});
+ await h.run(`(async()=>{
+  recordingSession=await MidadRecordings.start({title:'جهاز بطيء'});
+  worker={postMessage(){},terminate(){}};setBusy('recording');phase='stream';
+  for(let i=0;i<63;i++)onMicFrame({data:new Float32Array(1280)},generation);
+  await endingPromise;
+ })()`);
+ assert.equal(h.run('recorderBlob.size'),44+63*1280*2);
+ assert.equal(h.run('busy'),'idle');assert.match(h.els.get('status').textContent,/لا يواكب التعرف المباشر/);
+});
 test('app integration: mutation, saving, notes, duplication, trash, restore, import and preferences',async()=>{
  const h=harness({'midad.global.documents.v1':starting});const get=()=>JSON.parse(h.storage.get('midad.global.documents.v1'));
  assert.equal(h.els.get('editor').value,'متن');
